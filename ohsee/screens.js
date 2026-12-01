@@ -79,6 +79,9 @@ await ohsee.snapshot('nowplaying');
 
 await send({ type: 'settings', settings: { ...settings, theme: 'light' } });
 await ohsee.snapshot('nowplaying-light');
+// Track time set to Remaining: what's left of the track beside the bar, in place of its length.
+await send({ type: 'settings', settings: { ...settings, trackTime: 'remaining' } });
+await ohsee.snapshot('nowplaying-remaining');
 await send({ type: 'settings', settings: { ...settings, artBackground: false } });
 
 // The longest title the left rail has to fit.

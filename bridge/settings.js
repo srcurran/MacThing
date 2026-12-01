@@ -15,6 +15,7 @@ export const DEFAULTS = {
   clock24h: false,
   clockFace: 'analog', // 'analog' | 'numbers' | 'digital'
   artBackground: false, // blurred album art behind Now Playing and the widgets
+  trackTime: 'total', // beside Now Playing's progress bar: the track's 'total' length | the time 'remaining'
   // Apps Now Playing never shows (a Figma recording, say): [{ id: bundle id, name }]. While one of
   // them is macOS's Now Playing app the device reads it as nothing playing.
   ignoredApps: [],
@@ -53,6 +54,7 @@ const VALID = {
   clock24h: (v) => typeof v === 'boolean',
   clockFace: (v) => ['analog', 'numbers', 'digital'].includes(v),
   artBackground: (v) => typeof v === 'boolean',
+  trackTime: (v) => v === 'total' || v === 'remaining',
   ignoredApps: (v) =>
     Array.isArray(v) &&
     v.length <= 50 &&
