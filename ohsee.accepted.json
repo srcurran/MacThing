@@ -20,6 +20,16 @@
       "acceptedBy": "agent",
       "reportId": "e7002487-4739-4b40-96bb-6a5b6086c055",
       "acceptedAt": "2026-12-08T19:10:06.368Z"
+    },
+    {
+      "test": "screens",
+      "path": "/nowplaying-remaining",
+      "key": "#screen-nowplaying > div:nth-of-type(1) > div:nth-of-type(2) > div > span::content::textContent",
+      "description": "Text changed from “4:10” to “–3:08”",
+      "reason": "The new Track time setting set to Remaining: Now Playing shows the time left in the track (–3:08) in place of its total length (4:10). Prod has no such setting, so it still shows 4:10.",
+      "acceptedBy": "agent",
+      "reportId": "a5fc8c6e-a540-41ab-a664-a9d9c6da71db",
+      "acceptedAt": "2026-12-01T14:38:50.630Z"
     }
   ]
 }

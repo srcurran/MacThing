@@ -1,5 +1,19 @@
 # Notes for coding agents
 
+## New settings go on the Mac settings page, not the device
+
+A new setting goes only on the settings page in the browser on the Mac
+(`bridge/settings-page/page.html`, at http://127.0.0.1:4747). Don't add it to the device's Settings
+screen (`ui/src/screens/SettingsScreen.vue`) unless the owner says the device: "add it to
+settings" means the Mac page. The device screen has room for a handful of rows, and the owner
+decides which settings earn one.
+
+- The setting still needs its default and validation in `bridge/settings.js` and its default in
+  `ui/src/state.js` if the device reads it.
+- In the README, list it with the settings under **More settings on Mac**.
+- A setting moves to the device only when the owner asks for that one by name ("promote X to the
+  device"). Then it gets a row in `SettingsScreen.vue` and stays on the Mac page too.
+
 ## Device visual test: once per PR, not per change
 
 `node scripts/verify-device-ui.js` takes over the Car Thing: it cycles through every screen with

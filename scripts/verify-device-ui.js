@@ -86,6 +86,10 @@ try {
   await capture('artwork-paused');
   assert.equal(await evaluate('document.getElementById("app").classList.contains("ambient-on")'), true);
   assert.equal(await evaluate('getComputedStyle(document.querySelector(".paused-glyph")).opacity'), '1');
+  assert.equal(await evaluate('document.querySelector(".np-duration").textContent'), '5:00', 'Track time Total: the track’s length');
+  await message({ type: 'settings', settings: { ...settings, artBackground: true, trackTime: 'remaining' } });
+  assert.equal(await evaluate('document.querySelector(".np-duration").textContent'), '–4:00', 'Track time Remaining: what’s left of it');
+  await message({ type: 'settings', settings: { ...settings, artBackground: true } });
   await evaluate("window.dispatchEvent(new KeyboardEvent('keydown', {key:'Enter'})); window.dispatchEvent(new KeyboardEvent('keyup', {key:'Enter'}))");
   await pause(450);
   assert.equal(await evaluate('window.fixtureSent.some(m => m.type === "command" && m.action === "playpause")'), true, 'Knob press sends playpause');
