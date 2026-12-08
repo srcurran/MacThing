@@ -7,7 +7,7 @@ No reflashing: this runs on the community firmware you already have, replaces th
 device shows, and can be undone with one command. Nothing is installed on the device that a
 `npm run restore-device` doesn't put back.
 
-[Version 1.0.0](https://github.com/srcurran/MacThing/releases) · [Figma artwork and video source](https://www.figma.com/design/Xw7pn5j4QZ8Ns237keo3ev/MacThing?node-id=327-1567)
+[Version 1.1.0](https://github.com/srcurran/MacThing/releases) · [Changelog](CHANGELOG.md) · [Figma artwork and video source](https://www.figma.com/design/Xw7pn5j4QZ8Ns237keo3ev/MacThing?node-id=327-1567)
 
 https://github.com/user-attachments/assets/bae1ab1a-63c3-4b50-8840-2d3ef3a6e8e8
 
@@ -18,6 +18,17 @@ https://github.com/user-attachments/assets/bae1ab1a-63c3-4b50-8840-2d3ef3a6e8e8
 _Every screen here is captured from the Car Thing itself at 800×480 with fixture data
 (`npm run mock-screens`), then mounted in the device mockups in Figma, with the album art
 background on. [docs/1.0.0](docs/1.0.0/README.md) lists every screen and which album is behind it._
+
+## New in 1.1.0
+
+- **Updates in one click:** the settings page and the device say when a new version is out, and **Update now** installs it.
+- **Every app's Now Playing:** swipe up or down to page between all the apps playing media.
+- **Brightness** on the device and the Mac page, shifting auto-brightness rather than replacing it. From [JackWangCA](https://github.com/JackWangCA).
+- **A heart** on Now Playing for a favorite Music track, and **Track time** to show the time left instead of the length.
+- **Timers as a deck of cards:** several at once, paged with your finger; meeting timers count past the end or move to the next countdown.
+- **Sleep, Taps while off and When Mac is locked** replace the single screen-off setting.
+
+The full list is in the [changelog](CHANGELOG.md).
 
 ## New in 1.0.0
 
