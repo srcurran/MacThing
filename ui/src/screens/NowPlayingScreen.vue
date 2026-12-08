@@ -25,7 +25,16 @@ const icon = computed(() => np.value.active && np.value.source ? np.value.source
 // player's card, in order, and which one this is. The screen pages between them (below).
 const players = computed(() => np.value.active && np.value.players && np.value.players.list && np.value.players.list.length > 1 ? np.value.players : null);
 const fraction = ref(0);
-function updateProgress() { fraction.value = np.value.duration ? elapsed() / np.value.duration : 0; }
+// Whole seconds still to play, so the text beside the bar only changes once a second.
+const left = ref(0);
+function updateProgress() {
+  const at = elapsed();
+  fraction.value = np.value.duration ? at / np.value.duration : 0;
+  left.value = np.value.duration ? Math.max(0, np.value.duration - Math.floor(at)) : 0;
+}
+// Beside the bar: the track's length, or with Track time set to Remaining, what's left of it ("–3:08").
+const remaining = computed(() => state.settings.trackTime === 'remaining');
+const trackTime = computed(() => !np.value.duration ? '' : remaining.value ? '–' + durationText(left.value) : durationText(np.value.duration));
 function fitTitle() { fitRailTitle(rail.value, np.value.active); }
 // Separate sources, so the title is only measured again when one of them changes, not whenever a
 // Now Playing message (every 15s, and with each play/pause) replaces state.np.
@@ -159,7 +168,7 @@ onUnmounted(() => { clearInterval(timer); stopPaging(); if (removeGestures) remo
   <section ref="root" id="screen-nowplaying" class="screen fill flex" :class="{ active: state.current === 'nowplaying', leaving: state.leaving === 'nowplaying', idle: !np.active, 'idle-cover': !np.active && !!coverUrl, paused: np.active && !np.playing, 'no-duration': np.active && !np.duration, paging: !!page }">
     <LeftRail ref="rail" :variant="np.active ? 'media' : 'date'" :eyebrow="np.active ? np.artist : IDLE.eyebrow" :title="np.active ? np.title : IDLE.title" :subtitle="np.active ? album : IDLE.subtitle" :muted-subtitle="np.active && !np.album">
       <template #lower>
-        <div v-if="np.active" class="np-progress flex items-center gap-8 primary"><UiProgress :value="fraction" /><span class="np-duration flex-none regular">{{ np.duration ? durationText(np.duration) : '' }}</span></div>
+        <div v-if="np.active" class="np-progress flex items-center gap-8 primary"><UiProgress :value="fraction" /><span class="np-duration flex-none regular" :class="{ tabular: remaining }">{{ trackTime }}</span></div>
         <span v-else class="np-time">{{ time }}</span>
       </template>
     </LeftRail>
@@ -168,6 +177,7 @@ onUnmounted(() => { clearInterval(timer); stopPaging(); if (removeGestures) remo
       <div v-if="!hasArt && !coverUrl" class="np-placeholder fill flex center"><svg><use href="#i-note" /></svg></div><!-- the cover's stand-in, idle or for a track without art -->
       <PauseDisc :paused="np.active && !np.playing" :icon="state.flashing ? state.flash.icon : 'pause'" :color="state.flashing ? state.flash.color : ''" /><!-- a flash here swaps its icon into this badge for a moment, in place of a second disc -->
       <img v-if="icon" class="badge" :src="icon" alt="" />
+      <div v-else class="fav-badge flex center" :class="{ on: np.active && np.favorited }"><svg><use href="#i-heart" /></svg></div><!-- a favorite in Music, in the corner other apps' icons take -->
     </ScreenStage>
     <div v-if="page" class="np-pages fill"><!-- paging between players: still copies of each one's screen -->
       <div v-for="pg in pages" :key="pg.pid" class="np-page" :style="pg.style"><PlayerPage :card="pg.card" :fraction="pg.pid === np.pid ? fraction : null" /></div>

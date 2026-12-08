@@ -23,7 +23,7 @@ import { MacAppearance } from './mac/appearance.js';
 import { MacHelper } from './mac/helper.js';
 import { MacPower } from './mac/power.js';
 import { Reminders, AWAY_MS } from './widgets/reminders.js';
-import { settings } from './settings.js';
+import { ALL_VIEWS, settings } from './settings.js';
 import { startSettingsPage } from './settings-page/server.js';
 import { Calendar } from './widgets/calendar.js';
 import { PerpetualCover } from './widgets/perpetual.js';
@@ -84,8 +84,25 @@ const largerArt = new Map(); // source + video + artwork identity -> upgraded ar
 // The apps seen playing since the bridge started, for the settings page's Ignored apps list.
 const seenApps = new Map(); // bundle id -> name
 const isIgnored = (bundleId) => settings.get().ignoredApps.some((a) => a.id === bundleId);
-/** The snapshot as the device sees it: an ignored app playing reads as nothing playing. */
-const visible = (snapshot) => (snapshot.active && isIgnored(snapshot.bundleId) ? normalize({}) : snapshot);
+// The last track from an app that isn't ignored, to fall back on while an ignored one plays.
+let lastShown = null;
+/**
+ * The snapshot as the device sees it. While an ignored app is the Mac's Now Playing, the device
+ * keeps the last other track, paused where it was (or nothing playing if there wasn't one).
+ */
+function visible(snapshot) {
+  if (!snapshot.active) return (lastShown = null, snapshot);
+  if (!isIgnored(snapshot.bundleId)) return (lastShown = snapshot, snapshot);
+  if (!lastShown || isIgnored(lastShown.bundleId)) return normalize({});
+  if (lastShown.playing) {
+    const now = Date.now();
+    const elapsed = lastShown.elapsed == null ? null
+      : lastShown.elapsed + ((now - lastShown.elapsedAt) / 1000) * lastShown.rate;
+    const capped = elapsed != null && lastShown.duration ? Math.min(elapsed, lastShown.duration) : elapsed;
+    lastShown = { ...lastShown, playing: false, rate: 0, elapsed: capped, elapsedAt: now };
+  }
+  return lastShown;
+}
 
 // The player the device shows: the one selected from the list, read from MediaRemoteSource's
 // stream when it's also the player macOS elected (that stream answers fastest), else from the list.
@@ -165,6 +182,7 @@ async function onNowPlaying(snapshot) {
 
   if (link) pushNowPlaying(link);
   refreshKnobTarget(); // under 'auto', the playing app decides what the knob turns
+  checkFavorite();
 
   // Browser video art is often a small thumbnail. Look for a bigger one once per cover.
   if (!art || largerArt.has(key) || Math.min(art.width, art.height) >= 360) return;
@@ -233,6 +251,7 @@ function nowPlayingMessage() {
       artworkKey: art?.key || null,
       pid: np.pid,
       players: playersMessage(np), // with two or more apps with media, the device pages between them
+      favorited: favorite.key != null && favorite.key === favoriteKey(np) && favorite.value,
     },
   };
 }
@@ -248,6 +267,37 @@ function sendArt(target, art) {
   target.send({ type: 'artwork', key: art.key, dataUrl: art.dataUrl, blurUrl: art.blurUrl, tint: art.tint, width: art.width, height: art.height });
   sent.push(art.key);
   if (sent.length > ART_SENT_REMEMBERED) sent.shift();
+}
+
+// Whether the playing Apple Music track is a favorite, for the star on Now Playing. MediaRemote
+// doesn't carry it, so Music is asked (musicctl favorited) when the track changes, and again on
+// later updates for the same track at most every FAVORITE_RECHECK_MS, which picks up a favorite
+// made on the Mac by the next pause or seek.
+const FAVORITE_RECHECK_MS = 10000;
+let favorite = { key: null, value: false, at: 0 };
+let favoriteChecking = false;
+let favoriteUnsupported = false; // an older musicctl without the favorited command
+const favoriteKey = (np) =>
+  np.active && np.bundleId === 'com.apple.Music' ? JSON.stringify([np.title, np.artist, np.album]) : null;
+
+async function checkFavorite() {
+  const key = favoriteKey(current.np);
+  if (!key || favoriteChecking || favoriteUnsupported) return;
+  if (favorite.key === key && Date.now() - favorite.at < FAVORITE_RECHECK_MS) return;
+  favoriteChecking = true;
+  const r = await musicctl('favorited');
+  favoriteChecking = false;
+  if (!r.ok) {
+    if (/usage/.test(r.error || '')) {
+      favoriteUnsupported = true;
+      log.info('[favorite] musicctl can’t read favorites yet (rebuild it with ./native/build.sh)');
+    } else log.debug('[favorite] read failed:', r.error);
+    return;
+  }
+  if (favoriteKey(current.np) !== key) return checkFavorite(); // the track changed meanwhile
+  const changed = favorite.key !== key || favorite.value !== r.favorited;
+  favorite = { key, value: r.favorited, at: Date.now() };
+  if (changed && link) pushNowPlaying(link);
 }
 
 function pushNowPlaying(target) {
@@ -297,38 +347,50 @@ function pushAll(target) {
 // ---- Screen sleep ---------------------------------------------------------
 
 let systemAsleep = false;
-let lastDeviceInput = 0;
+let wakeUntil = 0; // a wake from the device (a Peek) keeps the screen on until then
 let manualSleep = false; // held down the sleep button; any input clears it
 let screenOn = null; // unknown until applied to the current device link
 
 let macIdleMs = 0; // kept up to date while the Sleep setting is a number of minutes
 
-// The Sleep setting. With Mac: the screen follows the Mac's display, and while the Mac is locked it
-// stays off for good (what's on it is the locked-away Mac's business). A number of minutes: off
-// once the Mac has gone that long without input, like a screen saver, or while it sleeps. Either
-// way a button/knob press wakes it for a while. Never: always on, unless the sleep button is held.
+// Sleep, Taps while off and When Mac is locked: three settings.
+// - Sleep: when the screen turns off. With Mac: while the Mac's display sleeps or it's locked. A number of
+//   minutes: once the Mac has gone that long without input, like a screen saver, or while it
+//   sleeps. Never: always on, unless the sleep button is held.
+// - Taps while off: Peek wakes it for config.peekMs on any input; Lock ignores taps (the device
+//   doesn't send them) and a button or knob wakes it for config.screenWakeMs.
+// - When Mac is locked: with no screens checked the screen stays off and nothing wakes it (what's
+//   on it is the locked-away Mac's business); otherwise it's left to Sleep (see lockedViews()).
 function screenShouldBeOn() {
   if (manualSleep) return false;
-  const mode = settings.get().screenSleep;
-  if (mode === 'never') return true;
-  if (mode === 'mac' && power.locked) return false;
+  const s = settings.get();
+  if (power.locked && !s.whenLocked.length) return false;
+  if (s.screenSleep === 'never') return true;
   if (systemAsleep) return false;
-  const idle = mode === 'mac' ? power.displayAsleep : macIdleMs >= mode * 60 * 1000;
-  return !idle || Date.now() - lastDeviceInput < config.screenWakeMs;
+  const idle = s.screenSleep === 'mac' ? power.displayAsleep || power.locked : macIdleMs >= s.screenSleep * 60 * 1000;
+  return !idle || Date.now() < wakeUntil;
 }
 
-// While Locked: the screen the device is held on while the Mac is locked, or null.
-function lockedScreen() {
-  const s = settings.get();
-  return power.locked && s.screenSleep !== 'mac' && s.whenLocked !== 'unlocked' ? s.whenLocked : null;
+// Input on the device: with the screen off, it starts a wake (a Peek), and while one is going,
+// keeps it going. Input with the screen on otherwise starts nothing: a Peek only begins once the
+// screen has gone off.
+function deviceInput() {
+  if (screenOn !== false && Date.now() >= wakeUntil) return;
+  wakeUntil = Date.now() + (settings.get().offTaps === 'peek' ? config.peekMs : config.screenWakeMs);
+}
+
+// When Mac is locked: the views the device is kept to while the Mac is locked, or null for all of them.
+function lockedViews() {
+  const { whenLocked } = settings.get();
+  return power.locked && whenLocked.length && whenLocked.length < ALL_VIEWS.length ? whenLocked : null;
 }
 let sentLock;
-/** Tells the device which screen it's held on; only on a change unless `target` is a fresh page. */
+/** Tells the device which views it's kept to; only on a change unless `target` is a fresh page. */
 function pushLock(target) {
-  const screen = lockedScreen();
-  if (!target && screen === sentLock) return;
-  sentLock = screen;
-  (target || link)?.send({ type: 'lock', screen });
+  const views = lockedViews();
+  if (!target && JSON.stringify(views) === sentLock) return;
+  sentLock = JSON.stringify(views);
+  (target || link)?.send({ type: 'lock', views });
 }
 
 async function applyScreen() {
@@ -448,7 +510,9 @@ async function setFavorite(command) {
   const r = await musicctl(command);
   if (r.ok) {
     log.info(`[favorite] ${np.title}: ${r.favorited ? 'added' : 'removed'}`);
+    favorite = { key: favoriteKey(np), value: r.favorited, at: Date.now() };
     link?.send({ type: 'favorite', favorited: r.favorited });
+    if (link) pushNowPlaying(link);
   } else {
     log.warn('[favorite]', r.error);
     // -1743: the user said no to "musicctl wants to control Music".
@@ -660,7 +724,7 @@ function askForKeyAccess() {
 
 function onDeviceMessage(msg) {
   if (msg.type === 'command' || msg.type === 'volume' || msg.type === 'wake') {
-    lastDeviceInput = Date.now();
+    deviceInput();
     manualSleep = false;
     applyScreen();
   }
@@ -793,7 +857,7 @@ settings.on('change', (values, changed) => {
   link?.send({ type: 'settings', settings: values });
   if (changed.includes('knobVolume')) refreshKnobTarget();
   if (changed.includes('ignoredApps')) showPlayer();
-  if (changed.includes('screenSleep') || changed.includes('whenLocked')) refreshIdle();
+  if (['screenSleep', 'offTaps', 'whenLocked'].some((k) => changed.includes(k))) refreshIdle();
 });
 settings.on('change', (_, changed) => {
   if (!changed.includes('usageSource')) return;
@@ -811,9 +875,15 @@ reminders.on('due', (reminder) => {
   log.info(`[reminders] ${reminder.text}`);
   link?.send({ type: 'reminder', reminder });
 });
-power.on('display', () => applyScreen());
+// Locking the Mac, or its display going to sleep, ends a wake from the device (a Peek): the screen
+// goes off with the Mac even if it was tapped a moment ago.
+power.on('display', (asleep) => {
+  if (asleep) wakeUntil = 0;
+  applyScreen();
+});
 power.on('lock', (locked) => {
   log.info(`[screen] Mac ${locked ? 'locked' : 'unlocked'}`);
+  if (locked) wakeUntil = 0;
   applyScreen();
 });
 power.on('willSleep', async () => {
