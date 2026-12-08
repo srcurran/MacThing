@@ -1,6 +1,6 @@
 ### Ohsee visual check: `screens`
 
-🟡 **5 intended change(s) awaiting your approval.** Accepted by the agent in `ohsee.accepted.json`; remove an entry (or ask for a revision) to reject it.
+🟡 **1 intended change(s) awaiting your approval.** Accepted by the agent in `ohsee.accepted.json`; remove an entry (or ask for a revision) to reject it.
 
 #### Intended (needs your approval)
 
@@ -9,30 +9,6 @@
   - key: `#screen-nowplaying > div:nth-of-type(1) > div:nth-of-type(2) > div > span::content::textContent`
 
   ![prod | dev | diff](https://github.com/srcurran/MacThing/blob/claude/time-remaining-settings-7c07fb/.ohsee/evidence/nowplaying-remaining-800-3.png?raw=true)
-
-- **`settings`** the “Settings” section — Added element containing “Track time”, “Total” _(800)_
-  - Reason: The new Track time row (Total / Remaining) goes in under Album art background, moving the rows below it down one. With six rows the list is full, so More settings on Mac loses the gap above it, as SettingsScreen.vue intends once the list fills.
-  - key: `#screen-settings > div:nth-of-type(2) > div > div > div:nth-of-type(3)::structural::element`
-
-  ![prod | dev | diff](https://github.com/srcurran/MacThing/blob/claude/time-remaining-settings-7c07fb/.ohsee/evidence/settings-800-12.png?raw=true)
-
-- **`settings`** the “Settings” section — Text changed from “Off” to “Total” _(800)_
-  - Reason: The new Track time row (Total / Remaining) goes in under Album art background, moving the rows below it down one. With six rows the list is full, so More settings on Mac loses the gap above it, as SettingsScreen.vue intends once the list fills.
-  - key: `#screen-settings > div:nth-of-type(2) > div > div > div:nth-of-type(3) > span:nth-of-type(2) > span::content::textContent`
-
-  ![prod | dev | diff](https://github.com/srcurran/MacThing/blob/claude/time-remaining-settings-7c07fb/.ohsee/evidence/settings-800-13.png?raw=true)
-
-- **`settings`** the “Settings” section — margin-top changed from 64px to 0px _(800)_
-  - Reason: The new Track time row (Total / Remaining) goes in under Album art background, moving the rows below it down one. With six rows the list is full, so More settings on Mac loses the gap above it, as SettingsScreen.vue intends once the list fills.
-  - key: `#screen-settings > div:nth-of-type(2) > div > div > div:nth-of-type(5)::spacing::margin-top`
-
-  ![prod | dev | diff](https://github.com/srcurran/MacThing/blob/claude/time-remaining-settings-7c07fb/.ohsee/evidence/settings-800-14.png?raw=true)
-
-- **`settings`** the “Settings” section — Added element _(800)_
-  - Reason: The new Track time row (Total / Remaining) goes in under Album art background, moving the rows below it down one. With six rows the list is full, so More settings on Mac loses the gap above it, as SettingsScreen.vue intends once the list fills.
-  - key: `#screen-settings > div:nth-of-type(2) > div > div > div:nth-of-type(6) > span:nth-of-type(2)::structural::element`
-
-  ![prod | dev | diff](https://github.com/srcurran/MacThing/blob/claude/time-remaining-settings-7c07fb/.ohsee/evidence/settings-800-15.png?raw=true)
 
 
 #### Unchanged pages
@@ -47,5 +23,6 @@
 - `calendar` — ![dev](https://github.com/srcurran/MacThing/blob/claude/time-remaining-settings-7c07fb/.ohsee/evidence/calendar-800-dev.png?raw=true)
 - `calendar-month` — ![dev](https://github.com/srcurran/MacThing/blob/claude/time-remaining-settings-7c07fb/.ohsee/evidence/calendar-month-800-dev.png?raw=true)
 - `clock` — ![dev](https://github.com/srcurran/MacThing/blob/claude/time-remaining-settings-7c07fb/.ohsee/evidence/clock-800-dev.png?raw=true)
+- `settings` — ![dev](https://github.com/srcurran/MacThing/blob/claude/time-remaining-settings-7c07fb/.ohsee/evidence/settings-800-dev.png?raw=true)
 
-<sub>Report `32feeda5-1149-4612-9852-e4da44f6e63a` · open locally with `npx ohsee-qa open 32feeda5-1149-4612-9852-e4da44f6e63a`</sub>
+<sub>Report `3b06c853-6aa1-46f3-b177-2531418c4ef8` · open locally with `npx ohsee-qa open 3b06c853-6aa1-46f3-b177-2531418c4ef8`</sub>

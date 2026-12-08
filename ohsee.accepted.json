@@ -10,46 +10,6 @@
       "acceptedBy": "agent",
       "reportId": "a5fc8c6e-a540-41ab-a664-a9d9c6da71db",
       "acceptedAt": "2026-12-01T14:38:50.630Z"
-    },
-    {
-      "test": "screens",
-      "path": "/settings",
-      "key": "#screen-settings > div:nth-of-type(2) > div > div > div:nth-of-type(3) > span:nth-of-type(2) > span::content::textContent",
-      "description": "Text changed from “Off” to “Total”",
-      "reason": "The new Track time row (Total / Remaining) goes in under Album art background, moving the rows below it down one. With six rows the list is full, so More settings on Mac loses the gap above it, as SettingsScreen.vue intends once the list fills.",
-      "acceptedBy": "agent",
-      "reportId": "a5fc8c6e-a540-41ab-a664-a9d9c6da71db",
-      "acceptedAt": "2026-12-01T14:38:51.127Z"
-    },
-    {
-      "test": "screens",
-      "path": "/settings",
-      "key": "#screen-settings > div:nth-of-type(2) > div > div > div:nth-of-type(3)::structural::element",
-      "description": "Added element containing “Track time”, “Total”",
-      "reason": "The new Track time row (Total / Remaining) goes in under Album art background, moving the rows below it down one. With six rows the list is full, so More settings on Mac loses the gap above it, as SettingsScreen.vue intends once the list fills.",
-      "acceptedBy": "agent",
-      "reportId": "a5fc8c6e-a540-41ab-a664-a9d9c6da71db",
-      "acceptedAt": "2026-12-01T14:38:51.127Z"
-    },
-    {
-      "test": "screens",
-      "path": "/settings",
-      "key": "#screen-settings > div:nth-of-type(2) > div > div > div:nth-of-type(5)::spacing::margin-top",
-      "description": "margin-top changed from 64px to 0px",
-      "reason": "The new Track time row (Total / Remaining) goes in under Album art background, moving the rows below it down one. With six rows the list is full, so More settings on Mac loses the gap above it, as SettingsScreen.vue intends once the list fills.",
-      "acceptedBy": "agent",
-      "reportId": "a5fc8c6e-a540-41ab-a664-a9d9c6da71db",
-      "acceptedAt": "2026-12-01T14:38:51.127Z"
-    },
-    {
-      "test": "screens",
-      "path": "/settings",
-      "key": "#screen-settings > div:nth-of-type(2) > div > div > div:nth-of-type(6) > span:nth-of-type(2)::structural::element",
-      "description": "Added element",
-      "reason": "The new Track time row (Total / Remaining) goes in under Album art background, moving the rows below it down one. With six rows the list is full, so More settings on Mac loses the gap above it, as SettingsScreen.vue intends once the list fills.",
-      "acceptedBy": "agent",
-      "reportId": "a5fc8c6e-a540-41ab-a664-a9d9c6da71db",
-      "acceptedAt": "2026-12-01T14:38:51.127Z"
     }
   ]
 }
