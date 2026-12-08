@@ -38,7 +38,7 @@ The full list is in the [changelog](CHANGELOG.md).
 - **A perpetual calendar** in place of the album art when nothing is playing, after [pketh's perpetual-calendar](https://github.com/pketh/perpetual-calendar), with new colours each day.
 - **A new digital clock:** two-digit hours stacked over the minutes, set in Merriweather.
 - **The knob's volume:** turn the Mac's output, Spotify's or Apple Music's volume, in the same steps as the Mac's volume keys, with the macOS volume pop-up.
-- **Settings:** a new Mac settings page, plus **When idle** (leave an idle Now Playing for the Clock, Timers, a usage view, a Weather view, Calendar or Schedule) and **Sleep** (with the Mac, after the Mac has been idle, or never) and what works while the Mac is locked. When idle and Sleep with Mac are from [eparis-bit](https://github.com/eparis-bit).
+- **Settings:** a new Mac settings page, plus **When idle** (leave an idle Now Playing for the Clock, Calendar or Weather) and **Sleep** (with the Mac, after the Mac has been idle, or never) and what works while the Mac is locked. When idle and Sleep with Mac are from [eparis-bit](https://github.com/eparis-bit).
 - **Smoother at the desk:** album art crossfades after a skip, the screen waits 10 seconds before dimming under your hand, stays lit when the Mac wakes, opens on the Clock when nothing is playing, and no longer lags after a reconnect. Browser video artwork is steadier, and the UI icons are [Phosphor](https://phosphoricons.com).
 
 | Control                               | Action                                                                                                                       |
