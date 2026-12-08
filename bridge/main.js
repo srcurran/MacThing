@@ -858,6 +858,9 @@ settings.on('change', (values, changed) => {
   if (changed.includes('knobVolume')) refreshKnobTarget();
   if (changed.includes('ignoredApps')) showPlayer();
   if (['screenSleep', 'offTaps', 'whenLocked'].some((k) => changed.includes(k))) refreshIdle();
+  // The backlight is the device's own business: the level lives in dimmer.conf, which the
+  // auto-brightness daemon re-reads as it runs.
+  if (changed.includes('brightness')) link?.syncDimmer({ restart: false });
 });
 settings.on('change', (_, changed) => {
   if (!changed.includes('usageSource')) return;

@@ -191,6 +191,9 @@
           <span class="seg" data-key="theme"><button data-v="dark">Dark</button><button data-v="light">Light</button><button data-v="auto">Match Mac</button></span></div>
         <div class="row"><span class="label">Album art background</span>
           <span class="seg" data-key="artBackground"><button data-v="false">Off</button><button data-v="true">On</button></span></div>
+        <!-- data-type="number" is what turns the option's "-2" back into a number in saveChoice. -->
+        <div class="row"><div><label class="label" for="brightness">Brightness</label><div class="note">The screen follows the room at every setting; this shifts how bright it aims for</div></div>
+          <select id="brightness" data-key="brightness" data-type="number"><option value="-2">Dimmest</option><option value="-1">Dimmer</option><option value="0">Default</option><option value="1">Brighter</option><option value="2">Brightest</option></select></div>
         <div class="row"><div><div class="label">Track time</div><div class="note">Beside Now Playing’s progress bar: the track’s length, or the time left in it</div></div>
           <span class="seg" data-key="trackTime"><button data-v="total">Total</button><button data-v="remaining">Remaining</button></span></div>
       </section>

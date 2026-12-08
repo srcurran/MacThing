@@ -24,6 +24,9 @@ export const DEFAULTS = {
   clock24h: false,
   clockFace: 'analog', // 'analog' | 'numbers' | 'digital'
   artBackground: false, // blurred album art behind Now Playing and the widgets
+  // Shifts auto-brightness without switching it off: -2…+2 notches, each worth
+  // config.deviceBrightnessStepPercent, and 0 follows device/dimmerd.sh's curve exactly.
+  brightness: 0,
   trackTime: 'total', // beside Now Playing's progress bar: the track's 'total' length | the time 'remaining'
   // Apps Now Playing never shows (a Figma recording, say): [{ id: bundle id, name }]. While one of
   // them is macOS's Now Playing app the device keeps the last other track, paused.
@@ -67,6 +70,7 @@ export const VALID = {
   clock24h: (v) => typeof v === 'boolean',
   clockFace: (v) => ['analog', 'numbers', 'digital'].includes(v),
   artBackground: (v) => typeof v === 'boolean',
+  brightness: (v) => Number.isInteger(v) && v >= -2 && v <= 2,
   trackTime: (v) => v === 'total' || v === 'remaining',
   ignoredApps: (v) =>
     Array.isArray(v) &&

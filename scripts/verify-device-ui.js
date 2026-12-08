@@ -67,7 +67,10 @@ try {
   // The page takes 6.5 s without a message as the Mac gone, and its "Waiting for your Mac" screen
   // then covers everything and takes the taps; the fixtures alone are further apart than that.
   await evaluate('window.fixtureAlive = setInterval(function () { window.fixtureReceive({ type: "fixtureAlive" }); }, 2000)');
-  const settings = { theme: 'dark', clock24h: false, artBackground: false, clockFace: 'analog', calendarDays: 2, location: { mode: 'auto' } };
+  // A settings message replaces the whole object, so anything left out here renders as its first
+  // option. For most rows that is also the default and the screenshot still reads true; brightness
+  // is the one whose default sits in the middle of its options, so it has to be named.
+  const settings = { theme: 'dark', clock24h: false, artBackground: false, clockFace: 'analog', calendarDays: 2, brightness: 0, location: { mode: 'auto' } };
   await message({ type: 'settings', settings });
   await message({ type: 'screen', on: true });
   await tick(Date.UTC(2026, 8, 22, 14, 35));
@@ -386,9 +389,11 @@ try {
   await pause(400);
   await tick(now);
   await message({ type: 'settings', settings });
+  // turn() counts rows, so this is Brightness's position in SettingsScreen.vue's list, not its
+  // name: adding a row above it moves this number.
   await evaluate("CT.show('settings'); CT.screens.settings.turn(3); CT.screens.settings.press()");
   await pause(100);
-  assert.equal(await evaluate('window.fixtureSent.some(m => m.type === "setting" && m.key === "screenSleep" && m.value === 30)'), true, 'Settings → Sleep steps With Mac to Mac idle 30 min');
+  assert.equal(await evaluate('window.fixtureSent.some(m => m.type === "setting" && m.key === "brightness" && m.value === 1)'), true, 'Settings → Brightness steps Default to Brighter');
   await capture('settings');
   // A newer release puts "Update available" at the top; pressing it opens the Mac page. Opening
   // Settings dismisses the "Upgrade available" chip; your own dismissal is put back afterwards.

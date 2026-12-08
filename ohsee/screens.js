@@ -42,7 +42,7 @@ const press = async (key) => {
   await page.waitForTimeout(450);
 };
 
-const settings = { theme: 'dark', units: 'F', clock24h: false, artBackground: true, clockFace: 'analog', calendarDays: 2, location: { mode: 'auto' } };
+const settings = { theme: 'dark', units: 'F', clock24h: false, artBackground: true, clockFace: 'analog', calendarDays: 2, brightness: 0, location: { mode: 'auto' } };
 const artwork = 'data:image/svg+xml;base64,' + Buffer.from(
   '<svg xmlns="http://www.w3.org/2000/svg" width="480" height="480"><rect width="480" height="480" fill="#15536b"/>' +
   '<circle cx="320" cy="160" r="130" fill="#d89951"/><rect x="40" y="300" width="220" height="140" fill="#e4572e"/></svg>',
