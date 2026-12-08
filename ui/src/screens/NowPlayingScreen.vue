@@ -20,7 +20,16 @@ const coverUrl = computed(() => calendarCover.value ? calendarCover.value.dataUr
 const stageArt = computed(() => artworkUrl.value || coverUrl.value);
 const icon = computed(() => np.value.active && np.value.source ? np.value.source.icon : '');
 const fraction = ref(0);
-function updateProgress() { fraction.value = np.value.duration ? elapsed() / np.value.duration : 0; }
+// Whole seconds still to play, so the text beside the bar only changes once a second.
+const left = ref(0);
+function updateProgress() {
+  const at = elapsed();
+  fraction.value = np.value.duration ? at / np.value.duration : 0;
+  left.value = np.value.duration ? Math.max(0, np.value.duration - Math.floor(at)) : 0;
+}
+// Beside the bar: the track's length, or with Track time set to Remaining, what's left of it ("–3:08").
+const remaining = computed(() => state.settings.trackTime === 'remaining');
+const trackTime = computed(() => !np.value.duration ? '' : remaining.value ? '–' + durationText(left.value) : durationText(np.value.duration));
 // Measured typography is the only imperative layout here. These inline values
 // deliberately override .np-title's fallback font-size/line-height.
 
@@ -97,7 +106,7 @@ onUnmounted(() => { clearInterval(timer); if (removeGestures) removeGestures(); 
   <section ref="root" id="screen-nowplaying" class="screen fill flex" :class="{ active: state.current === 'nowplaying', leaving: state.leaving === 'nowplaying', idle: !np.active, 'idle-cover': !np.active && !!coverUrl, paused: np.active && !np.playing, 'no-duration': np.active && !np.duration }">
     <LeftRail ref="rail" :variant="np.active ? 'media' : 'date'" :eyebrow="np.active ? np.artist : IDLE.eyebrow" :title="np.active ? np.title : IDLE.title" :subtitle="np.active ? album : IDLE.subtitle" :muted-subtitle="np.active && !np.album">
       <template #lower>
-        <div v-if="np.active" class="np-progress flex items-center gap-8 primary"><UiProgress :value="fraction" /><span class="np-duration flex-none regular">{{ np.duration ? durationText(np.duration) : '' }}</span></div>
+        <div v-if="np.active" class="np-progress flex items-center gap-8 primary"><UiProgress :value="fraction" /><span class="np-duration flex-none regular" :class="{ tabular: remaining }">{{ trackTime }}</span></div>
         <span v-else class="np-time">{{ time }}</span>
       </template>
     </LeftRail>
