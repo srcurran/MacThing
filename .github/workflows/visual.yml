@@ -1,10 +1,11 @@
 # Compares every screen of the UI on a PR against the branch it merges into, with ohsee
 # (ohsee/screens.js, in headless Chromium with fixture data; no device involved).
 #
-# - Fails when something changed that isn't listed in ohsee.accepted.json. Changes an agent
-#   accepted as intended pass, and show up in the PR comment as "awaiting approval": merging the
-#   PR is how you approve them; removing an entry from ohsee.accepted.json rejects one.
-# - Posts the summary as a PR comment (updated in place on each push) and in the job summary.
+# - Visual changes don't fail the check: there is no list of accepted changes. They are reported
+#   in a PR comment (updated in place on each push) and in the job summary, as waiting for the
+#   owner's approval; merging the PR is how the owner approves them. The PR description carries
+#   the screenshots, prod | dev | diff of only the screens that changed (.ohsee/evidence/).
+# - Fails only when the run itself fails (a screen script error, a server that won't start).
 # - Uploads the full report (screenshots and diffs) as an artifact; open it locally with
 #   `npx ohsee-qa open --data-dir <unzipped folder>`.
 name: Visual check
@@ -15,7 +16,6 @@ on:
       - ui/**
       - ohsee/**
       - ohsee.config.json
-      - ohsee.accepted.json
       - vite.config.js
       - package.json
       - package-lock.json
@@ -35,7 +35,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
-      OHSEE: ohsee-qa@^0.1.11
+      OHSEE: ohsee-qa@^0.1.12
       OHSEE_DATA_DIR: ${{ github.workspace }}/.ohsee/data
     steps:
       - uses: actions/checkout@v7
@@ -65,7 +65,18 @@ jobs:
 
       - name: Compare screens
         id: ohsee
-        run: npx -y "$OHSEE" run --fail-on-changes --no-open --data-dir "$OHSEE_DATA_DIR" --summary ohsee-summary.md
+        # Exit 2 means "something changed": report it, don't fail on it.
+        run: |
+          set +e
+          npx -y "$OHSEE" run --fail-on-changes --no-open --data-dir "$OHSEE_DATA_DIR" --summary ohsee-summary.md
+          code=$?
+          set -e
+          if [ "$code" -eq 2 ]; then
+            echo "changes=true" >> "$GITHUB_OUTPUT"
+            echo "::notice title=Visual changes::This PR changes how the UI looks; the PR comment lists the changes, waiting for the owner's approval."
+            exit 0
+          fi
+          exit "$code"
 
       - name: Job summary
         if: always()
@@ -77,14 +88,20 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           PR: ${{ github.event.pull_request.number }}
+          CHANGES: ${{ steps.ohsee.outputs.changes }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           marker='<!-- ohsee-visual-check -->'
           {
             echo "$marker"
+            if [ "$CHANGES" = "true" ]; then
+              echo "🟡 **Visual changes waiting for the owner's approval.** Merging this PR approves them;"
+              echo "the screenshots of the changed screens are in the PR description (\`.ohsee/evidence/\`)."
+              echo
+            fi
             cat ohsee-summary.md
             echo
-            echo "<sub>Screenshots and diffs: the \`ohsee-report\` artifact on [this run]($RUN_URL).</sub>"
+            echo "<sub>Full screenshots and diffs: the \`ohsee-report\` artifact on [this run]($RUN_URL).</sub>"
           } > comment.md
           id=$(gh api "repos/${{ github.repository }}/issues/$PR/comments" --paginate \
             --jq "[.[] | select(.body | startswith(\"$marker\"))][0].id // empty")
