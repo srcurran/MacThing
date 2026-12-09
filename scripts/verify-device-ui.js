@@ -145,28 +145,44 @@ try {
   await capture('clock');
   assert.match(await evaluate('document.querySelector("#screen-clock .left-rail").textContent'), /3:35 PM.*Example event 1/);
   // The clock button on the clock steps to the timer, then the usage Settings → Usage asks for (Claude
-  // by default). The timer opens on its deck: presets to tap, and a card for each timer, meeting
-  // and the last length used, swiped along; staying on one zooms it up to full size.
+  // by default). The timer opens on its deck: one stack, top to bottom, of the presets to tap and
+  // a card for each timer, meeting and the last length used, dragged up and down; staying on a
+  // card zooms it up to full size.
   const press = key => evaluate(`window.dispatchEvent(new KeyboardEvent('keydown', {key:'${key}'})); window.dispatchEvent(new KeyboardEvent('keyup', {key:'${key}'}))`);
   const rail = () => evaluate('document.querySelector("#screen-clock .left-rail-view.on").textContent');
-  // One finger on the screen, from one point to another: a swipe, or (not moving) a tap.
+  // One finger on the screen, from one point to another without moving in between: a tap.
   const touch = (x0, y0, x1, y1) => evaluate(`(function () {
     function at(x, y) { return new Touch({ identifier: 1, target: document.body, clientX: x, clientY: y }); }
     var start = at(${x0}, ${y0}), end = at(${x1}, ${y1});
     window.dispatchEvent(new TouchEvent('touchstart', { touches: [start], changedTouches: [start], cancelable: true }));
     window.dispatchEvent(new TouchEvent('touchend', { touches: [], changedTouches: [end], cancelable: true }));
   })()`);
-  // 1 is to the left (the next card), -1 to the right.
-  const swipe = async direction => { await touch(400, 240, 400 - 150 * direction, 240); await pause(400); };
-  // A finger dragging the deck's stripe: down at x, through each of the moves, and (lift) up.
-  const drag = (x, moves, lift) => evaluate(`(function () {
-    function at(dx) { return new Touch({ identifier: 1, target: document.body, clientX: ${x} + dx, clientY: 240 }); }
-    var start = at(0);
-    window.dispatchEvent(new TouchEvent('touchstart', { touches: [start], changedTouches: [start], cancelable: true }));
-    ${JSON.stringify(moves)}.forEach(function (dx) { var m = at(dx); window.dispatchEvent(new TouchEvent('touchmove', { touches: [m], changedTouches: [m], cancelable: true })); });
-    if (${!!lift}) { var end = at(${moves[moves.length - 1]}); window.dispatchEvent(new TouchEvent('touchend', { touches: [], changedTouches: [end], cancelable: true })); }
-  })()`);
-  const cardX = card => evaluate(`Math.round(new DOMMatrix(getComputedStyle(document.querySelector('.td-card[data-card^="${card}"]')).transform).m41)`);
+  // A finger dragging up or down, at x 400: down at y, through each of the moves (how far it has
+  // gone, + down), held there (so it lifts still, not flicked: the page works the speed out from
+  // its last 5 moves), and, with lift, up. Without lift the finger stays down: finger.move and
+  // finger.up carry the same touch on.
+  const finger = {
+    down: y => evaluate(`window.fixtureFinger = ${y}; window.dispatchEvent(new TouchEvent('touchstart', { touches: [new Touch({ identifier: 1, target: document.body, clientX: 400, clientY: ${y} })], cancelable: true }))`),
+    move: moves => evaluate(`(function () {
+      var moves = ${JSON.stringify(moves)}, last = moves[moves.length - 1];
+      moves.concat([last, last, last, last, last]).forEach(function (dy) {
+        var m = new Touch({ identifier: 1, target: document.body, clientX: 400, clientY: window.fixtureFinger + dy });
+        window.dispatchEvent(new TouchEvent('touchmove', { touches: [m], changedTouches: [m], cancelable: true }));
+      });
+      window.fixtureFingerAt = last;
+    })()`),
+    up: () => evaluate(`(function () {
+      var end = new Touch({ identifier: 1, target: document.body, clientX: 400, clientY: window.fixtureFinger + window.fixtureFingerAt });
+      window.dispatchEvent(new TouchEvent('touchend', { touches: [], changedTouches: [end], cancelable: true }));
+    })()`),
+  };
+  async function drag(y, moves, lift = true) {
+    await finger.down(y);
+    await finger.move(moves);
+    if (lift) { await finger.up(); await pause(500); } // the deck eases to rest (0.35 s)
+  }
+  // A card's height down the deck, from where cards rest (in the middle, 48px down).
+  const cardY = card => evaluate(`Math.round(new DOMMatrix(getComputedStyle(document.querySelector('.td-card[data-card^="${card}"]')).transform).m42)`);
   // Taps the middle of the element the expression finds.
   async function tap(element) {
     const box = await evaluate(`(function () { var r = (${element}).getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()`);
@@ -191,25 +207,27 @@ try {
   await capture('timer-deck');
   await evaluate("window.dispatchEvent(new WheelEvent('wheel', {deltaX:53, cancelable:true}))");
   await pause(100);
+  assert.equal(await cardY('start'), 244, 'resting on the presets, the first card under them');
   assert.match(await focusedCard(), /^Next meeting in/, 'The knob doesn\'t move along the deck');
-  await swipe(1);
-  assert.match(await focusedCard(), /^Next meeting in/, 'A swipe does: the first card comes to rest in the middle');
-  assert.equal(await cardX('start'), 80, 'centred');
-  await swipe(1);
+  // From the presets to the first card is 244px, card to card 416 (TimerDeck.vue).
+  await drag(400, [-80, -160, -244]);
+  assert.match(await focusedCard(), /^Next meeting in/, 'A drag up does: the first card comes to rest in the middle');
+  assert.equal(await cardY('start'), 0, 'centred');
+  await drag(440, [-140, -280, -416]);
   assert.match(await focusedCard(), /^30 minute timer 30:00 /, 'then the last length used, 30 minutes to start with');
-  await drag(400, [40, 120, 200]);
+  await drag(40, [80, 140, 200], false);
   await pause(100);
-  assert.equal(await cardX('last'), 280, 'Dragging, the stripe follows the finger');
-  await drag(400, [120, 260, 400], true);
+  assert.equal(await cardY('last'), 200, 'Dragging, the stack follows the finger');
+  await finger.move([240, 280]);
+  await finger.up();
   await pause(500);
   assert.match(await focusedCard(), /^Next meeting in/, 'and let go, it rests on the nearest card');
-  await drag(400, [100, 200, 300], true);
-  await pause(500);
-  assert.equal(await cardX('start'), 344, 'or the presets, beside the first card');
+  assert.equal(await cardY('start'), 0);
+  await drag(100, [80, 160, 244]);
+  assert.equal(await cardY('start'), 244, 'or the presets, above the first card');
   await tap(preset(10));
   assert.match(await focusedCard(), /^10 minute timer 9:5\d /, 'Tapping a preset starts a timer, on its own card');
-  await drag(400, [100, 200, 300], true); // the deck has moved on to that card: back to the presets
-  await pause(500);
+  await drag(100, [80, 160, 244]); // the deck has moved on to that card: back to the presets
   await tap(preset(30));
   assert.equal(await timersKept(), 2, 'and another, ahead of it (newest first)');
   assert.equal(await evaluate('document.querySelectorAll(".td-card").length'), 4, 'each with its card');
@@ -220,9 +238,9 @@ try {
   await pause(1100);
   assert.match(await rail(), /30 minute timer1[67]:\d\d/, 'Timer counts down');
   await capture('timer');
-  await swipe(1);
-  await pause(600);
-  assert.equal(await deckOn(), false, 'A swipe pages to the next timer, full size');
+  await drag(440, [-140, -280, -400]); // more than half a page (512px)
+  await pause(500); // the page carries on (0.45 s at most)
+  assert.equal(await deckOn(), false, 'A drag up pages to the next timer, full size');
   assert.match(await rail(), /^Time's up\s*\d+:\d\d\+/, 'the older 10 minutes, which are up');
   await press('Escape');
   await pause(100);
@@ -294,7 +312,7 @@ try {
   await press('4');
   await pause(400);
   assert.equal(await deckOn(), true, 'Opening the timer again goes back where it was left: the deck');
-  await swipe(-1); // from the next meeting's card back to the timer still going, just before it
+  await drag(40, [140, 280, 416]); // from the next meeting's card back to the timer still going, just above it
   assert.match(await focusedCard(), /^30 minute timer/, 'Your timers come before the meetings');
   await pause(5300);
   assert.equal(await deckOn(), false, 'which zooms up to full size');
