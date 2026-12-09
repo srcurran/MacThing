@@ -21,7 +21,7 @@ background on. [docs/1.0.0](docs/1.0.0/README.md) lists every screen and which a
 
 ## New in 1.1.0
 
-- **Updates in one click:** the settings page and the device say when a new version is out, and **Update now** installs it.
+- **Updates in one click:** the settings page and the device say when a new version is out, and **Update now** installs it. To hear about new versions by email, subscribe under Updates on the settings page.
 - **Every app's Now Playing:** swipe up or down to page between all the apps playing media.
 - **Brightness** on the device and the Mac page, shifting auto-brightness rather than replacing it. From [JackWangCA](https://github.com/JackWangCA).
 - **A heart** on Now Playing for a favorite Music track, and **Track time** to show the time left instead of the length.

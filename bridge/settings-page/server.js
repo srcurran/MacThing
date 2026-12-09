@@ -6,6 +6,30 @@ import { searchPlaces } from '../widgets/weather.js';
 const page = fs.readFileSync(new URL('./page.html', import.meta.url));
 
 /**
+ * The MacThing site's email signup (Buttondown, through the site's API, which holds the key). Its
+ * answer is { result }: done, exists, invalid, or redirect when Buttondown wants to check the person
+ * itself; the page then opens Buttondown's own signup page.
+ */
+const SUBSCRIBE_URL = 'https://srcurran.com/macthing/api/subscribe/';
+const RESULTS = ['done', 'exists', 'invalid', 'redirect'];
+
+async function subscribe(email) {
+  if (typeof email !== 'string' || !email || email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return 'invalid';
+  try {
+    const res = await fetch(SUBSCRIBE_URL, {
+      method: 'POST',
+      body: new URLSearchParams({ email, embed: '1' }),
+      signal: AbortSignal.timeout(15000),
+    });
+    const { result } = await res.json();
+    return RESULTS.includes(result) ? result : 'redirect';
+  } catch (err) {
+    log.warn('[settings page] signup:', err.message);
+    return 'redirect';
+  }
+}
+
+/**
  * Settings page on http://127.0.0.1:<port> — for things that need typing (weather location),
  * plus the same toggles as the device's settings screen. Loopback only; requests must carry a
  * loopback Host (DNS-rebinding guard), and writes must be same-origin JSON (CSRF guard).
@@ -36,7 +60,7 @@ export function startSettingsPage({ port, settings, status, reminders, updater, 
         const q = (url.searchParams.get('q') || '').trim();
         return json(200, { places: q.length < 2 ? [] : await searchPlaces(q) });
       }
-      const isPost = req.method === 'POST' && ['/api/settings', '/api/reminders/test', '/api/update', '/api/update/check'].includes(url.pathname);
+      const isPost = req.method === 'POST' && ['/api/settings', '/api/reminders/test', '/api/update', '/api/update/check', '/api/subscribe'].includes(url.pathname);
       if (isPost && (!origins.includes(req.headers.origin) || !req.headers['content-type']?.startsWith('application/json'))) {
         return json(403, { error: 'forbidden' });
       }
@@ -49,6 +73,14 @@ export function startSettingsPage({ port, settings, status, reminders, updater, 
         if (!updater) return json(404, { error: 'not found' });
         updater.install(); // runs in the background; the page follows it through /api/state
         return json(200, { update: updater.state });
+      }
+      if (isPost && url.pathname === '/api/subscribe') {
+        let body = '';
+        for await (const chunk of req) {
+          body += chunk;
+          if (body.length > 1000) return json(413, { error: 'too large' });
+        }
+        return json(200, { result: await subscribe(String(JSON.parse(body).email ?? '').trim()) });
       }
       if (isPost && url.pathname === '/api/reminders/test') {
         let body = '';
