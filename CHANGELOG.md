@@ -2,6 +2,32 @@
 
 What changed in each MacThing release. From 1.1.0 on, each release on GitHub (https://github.com/srcurran/MacThing/releases) takes its notes from its section here, and the settings page's update banner links to them. Each entry is one line, since release notes on GitHub turn every line break into a break on the page.
 
+## 1.2.0 — 2026-12-09
+
+### Timers
+
+- The timer opens full size on the top card: the next meeting's countdown, or the last length you used, ready to start. Swipe up for the cards below, down for the presets. (#132)
+- Pulling down to the presets follows your finger: the card shrinks into place as you drag and finishes from wherever you let go. (#132)
+- The card you're on stays: a finished meeting or timer keeps counting on until you move off it, and the timer no longer sends you back to the previous screen. (#132)
+
+### Now Playing and the rail
+
+- With nothing playing, the rail reads the day, the date and the time, the date as large as fits. (#130)
+- One spacing rule for the rail's text on every screen, and Now Playing's title drops a size instead of running into the progress bar. (#130)
+- Startup keeps "Waiting for your Mac" up until the Mac has sent everything, so screens don't flash half-filled. (#130)
+
+### Updates and settings
+
+- The update notice reads "New version available", in plain text in the bottom-left corner, under any meeting or reminder alert. (#129)
+- The device's Settings screen shows the version MacThing is running at the bottom of its rail. (#135)
+- Sign up for email updates from the Updates page of the Mac settings page. (#134)
+
+### For developers
+
+- The device UI's design tokens moved to `ui/css/tokens.css`, with dead and duplicate CSS removed. (#128)
+- Visual checks have no accepted list: visual changes in a pull request wait for the owner, who approves them by merging, and the evidence shows only the screens that changed. (#131)
+- The device test moves through the timer deck up and down, as the deck does since 1.1.0. (#133)
+
 ## 1.1.0 — 2026-12-08
 
 ### Updates
