@@ -1402,7 +1402,7 @@ h3 {
   background-color: var(--stage);
   opacity: 0;
   visibility: hidden;
-  transition: opacity 0.3s ease-in, visibility 0s linear 0.3s, background-color 0.35s ease-out;
+  transition: opacity 0.3s ease-in, visibility 0s linear 0.3s;
 }
 .ambient-on .td {
   background: transparent;
@@ -1420,7 +1420,23 @@ h3 {
 .td.on {
   opacity: 1;
   visibility: inherit; /* hidden with its screen when another is up (.screen) */
-  transition: opacity 0.3s ease-out, background-color 0.35s ease-out;
+  transition: opacity 0.3s ease-out;
+}
+/* The full-size timer's background, over the deck's: it fades in as a card zooms up, is there
+   while paging, and fades out as a pull from the top card reaches the presets (TimerDeck.vue sets
+   that). A layer of its own, so the fade is the GPU's and nothing is redrawn. */
+.td-backdrop {
+  background: var(--panel);
+  opacity: 0;
+  will-change: opacity;
+  transition: opacity 0.35s ease-out;
+}
+.ambient-on .td-backdrop {
+  display: none;
+}
+.td.zooming .td-backdrop,
+.td.paging .td-backdrop {
+  opacity: 1;
 }
 .td-set {
   position: absolute;
@@ -1463,12 +1479,25 @@ h3 {
   will-change: transform;
   width: 640px;
   height: 384px;
-  border-radius: 24px;
   overflow: hidden;
-  background: var(--timer-card);
   opacity: 0.6;
   transform-origin: 0 0;
-  transition: opacity 0.35s ease-out, transform 0.35s ease-out, border-radius 0.3s ease-in-out, background-color 0.3s ease-in-out;
+  transition: opacity 0.35s ease-out, transform 0.35s ease-out;
+}
+/* A card's fill, rounded, on a layer of its own under its content. The card itself is square and
+   clear: it only moves and scales, and the fill only fades (zooming up, paging), so the GPU does
+   it all and the card, dial and all, isn't redrawn each frame (AGENTS.md: Performance). A new
+   card's fill starts round (TimerDeck.vue's born). */
+.td-fill {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: 24px;
+  background: var(--timer-card);
+  will-change: opacity;
+  transition: opacity 0.3s ease-in-out, border-radius 0.35s ease-out;
 }
 .td.dragging .td-set,
 .td.dragging .td-card,
@@ -1532,14 +1561,9 @@ h3 {
   height: 480px;
 }
 /* Zooming: the card in focus grows to the whole screen, where the full-size timer is (its
-   transform is TimerDeck.vue's), on the full-size timer's own background, as the rest fades
-   away. Then the full-size timer takes its place with no fade (instant), and back the same. */
-.td.zooming {
-  background-color: var(--panel);
-}
-.ambient-on .td.zooming {
-  background-color: transparent;
-}
+   transform is TimerDeck.vue's), on the full-size timer's own background (.td-backdrop), as the
+   rest fades away and its fill fades out. Then the full-size timer takes its place with no fade
+   (instant), and back the same. */
 .td.zooming .td-set,
 .td.zooming .td-remove {
   opacity: 0 !important;
@@ -1554,37 +1578,20 @@ h3 {
 .td.zooming .td-card:not(.focus) {
   opacity: 0;
 }
-.td.zooming .td-card.focus {
-  border-radius: 0;
-  background-color: transparent;
+.td.zooming .td-card.focus .td-fill {
+  opacity: 0;
 }
 /* Paging between full-size timers (ClockScreen.vue, TimerDeck.vue): only the two cards, on the
-   full-size timer's own background. Each card's fill is its ::before, so it can come in as the
-   card shrinks (--fill) without changing its colour. */
-.td.paging {
-  background-color: var(--panel);
-}
-.ambient-on .td.paging {
-  background-color: transparent;
-}
-.td.paging .td-set,
+   full-size timer's own background (.td-backdrop). Each card's fill fades in as it shrinks
+   (TimerDeck.vue sets its opacity). Pulled down from the top card toward the presets, they come
+   in with it, and the backdrop fades out. */
+.td.paging:not(.to-presets) .td-set,
 .td.paging .td-remove,
 .td.paging .td-card:not(.paged) {
   opacity: 0 !important;
 }
 .td.paging .td-card.paged {
   opacity: 1;
-  background: transparent;
-}
-.td.paging .td-card.paged::before {
-  content: '';
-  position: absolute;
-  left: 0;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  background: var(--timer-card);
-  opacity: var(--fill, 1);
 }
 /* Once the timer starts, the drawn hand fades in where the cut-out one was. */
 .t-hand-in {

@@ -30,6 +30,9 @@ function save() {
     localStorage.setItem(LAST_STORE, JSON.stringify(lastMinutes.value));
   } catch (e) {}
 }
+/** The card you're on while the timer's up (ClockScreen.vue keeps this): it doesn't run its
+ *  course and go by itself, however long it's been over, until you move off it. */
+export const heldCard = ref(null);
 /** The timer is up on the clock screen (ClockScreen.vue keeps this). */
 export const timerOnScreen = ref(false);
 /** Something on the timer wants watching: a timer running, paused or just finished, or the timer
@@ -98,8 +101,14 @@ export const cards = computed(() => {
     id: meetingCardId(e), kind: 'meeting', status: 'running', remaining: e.end - now, total: e.end - e.start,
     until: e.end + OVERRUN_MS, label: e.title || 'Meeting ends in', title: countdownText(e.end - now)
   }));
-  // Just over, it counts on past its end, 1:23+, as a timer of yours does.
-  meetings.value.over.forEach(e => list.push({
+  // Just over, it counts on past its end, 1:23+, as a timer of yours does. The one you're on
+  // stays, even once it would have gone (another countdown started, or ten minutes passed).
+  const over = meetings.value.over.slice(), held = heldCard.value;
+  if (held && held.indexOf('end|') === 0 && !list.some(c => c.id === held) && !over.some(e => meetingCardId(e) === held)) {
+    const e = timed.value.find(e => meetingCardId(e) === held && e.end <= now);
+    if (e) over.push(e);
+  }
+  over.forEach(e => list.push({
     id: meetingCardId(e), kind: 'meeting', status: 'done', remaining: 0, total: e.end - e.start,
     until: e.end + OVERRUN_MS, label: e.title || "Time's up", title: timerText(now - e.end) + '+'
   }));
@@ -181,9 +190,19 @@ export function removeTimer(id) {
   if (i >= 0) timers.splice(i, 1);
   save();
 }
+/** A card can be swiped aside and removed: not the last length used (there's always one to
+ *  start), and not a meeting that's over, which stays while you're on it and goes as you move
+ *  off it. Those give a little and slide back. */
+export const removable = c => !!c && c.kind !== 'last' && !(c.kind === 'meeting' && c.status === 'done');
 /** Removes a card (swiped up, Remove): a timer is put away, a meeting's countdown hidden until
  *  it would have ended. The last length used always stays. */
 export function removeCard(card) {
+  if (removable(card)) putAwayCard(card);
+}
+/** Puts a card away, whether or not it's one you can remove: a timer of yours goes, a meeting's
+ *  countdown is hidden until it would have gone by itself. Moving off a finished card does this
+ *  (ClockScreen.vue). */
+export function putAwayCard(card) {
   if (card.kind === 'timer') return removeTimer(card.id);
   if (card.kind !== 'meeting') return;
   hidden[card.id] = card.until;
@@ -214,7 +233,7 @@ CT.onSecond(now => {
   let changed = false;
   timers.slice().forEach(t => {
     if (t.status === 'running' && now >= t.endsAt) { t.status = 'done'; t.left = 0; changed = true; }
-    if (t.status === 'done' && now - t.endsAt >= OVERRUN_MS) { expired.add(t.id); removeTimer(t.id); changed = true; }
+    if (t.status === 'done' && now - t.endsAt >= OVERRUN_MS && t.id !== heldCard.value) { expired.add(t.id); removeTimer(t.id); changed = true; }
   });
   if (changed) save();
 });

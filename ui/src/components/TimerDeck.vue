@@ -24,7 +24,7 @@ export function positionAt(y) {
 import { computed, ref, watch } from 'vue';
 import TimeTimer from './TimeTimer.vue';
 import PauseDisc from './PauseDisc.vue';
-import { PRESETS } from '../timer.js';
+import { PRESETS, removable } from '../timer.js';
 // The timer's overview, over the whole clock screen. One stack, top to bottom, that slides up and
 // down as a whole: "Set a timer" and the presets in a row, then the cards, each the full-size
 // timer itself (its rail and dial) at 0.8. It rests with the presets showing (the first card
@@ -67,53 +67,77 @@ function cardTransform(i) {
 }
 // Slid aside, the card fades back a little, and Remove shows beside it.
 const liftShare = computed(() => Math.min(1, props.lift / LIFT_PX));
-const canRemove = computed(() => props.cards[props.focus] && props.cards[props.focus].kind !== 'last');
+const canRemove = computed(() => removable(props.cards[props.focus]));
 // Paging between full-size timers (ClockScreen.vue): two cards one over the other, GAP apart, the
 // top one full size at t 0 and the bottom one at t 1. In between, both shrink to card size
 // (halfway) and grow back, centred side to side, as the gap moves up the screen.
-// Full size, a card is square-cornered with no fill, like the full-size timer; it rounds and
-// fills in as it shrinks (--fill: the fill's share).
+// Full size, a card has no fill, like the full-size timer; its fill (rounded, on a layer of its
+// own) fades in as it shrinks. Only the cards' transforms and the fill's opacity change from frame
+// to frame, which the GPU does: anything else (corners, a colour) would have the device redraw
+// each card, dial and all, every frame, and paging stutters.
 const FULL = 1.25;
 const paged = computed(() => {
   const pg = props.page;
   if (!pg) return null;
+  if (pg.presets) return { [pg.from]: toPresets.value.card };
   const t = pg.dir > 0 ? pg.p : 1 - pg.p;
   const s = FULL - (FULL - 1) * Math.sin(Math.PI * t);
   const h = 384 * s, tx = (800 - CARD_W * s) / 2, gap = 480 + GAP / 2 - t * (480 + GAP);
   const share = (FULL - s) / (FULL - 1);
   // A card sits 48px down the deck (its rail's inset), so its y is taken from there.
-  const at = y => ({ transform: 'translate(' + tx + 'px, ' + (y - 48) + 'px) scale(' + s + ')', borderRadius: 24 * share + 'px', '--fill': share });
+  const at = y => ({ card: { transform: 'translate(' + tx + 'px, ' + (y - 48) + 'px) scale(' + s + ')' }, fill: share });
   const top = pg.dir > 0 ? pg.from : pg.to, bottom = pg.dir > 0 ? pg.to : pg.from;
   const out = {};
   if (top) out[top] = at(gap - GAP / 2 - h);
   if (bottom) out[bottom] = at(gap + GAP / 2);
   return out;
 });
+// Pulled down from the top card, full size, it goes back toward the deck resting on the presets,
+// following the finger: at p 0 it's full size, at 1 it's a card under the presets (where the deck
+// rests at position 0), the presets riding in above it and the deck's background coming in.
+const toPresets = computed(() => {
+  const pg = props.page;
+  if (!pg || !pg.presets) return null;
+  const p = pg.p, s = FULL - (FULL - 1) * p;
+  const y = -48 + (firstCardAt(0) + 48) * p;
+  return {
+    card: { card: { transform: 'translate(' + CARD_X * p + 'px, ' + y + 'px) scale(' + s + ')' }, fill: p },
+    presets: y - firstCardAt(0) + presetsAt(0)
+  };
+});
+// A card's fill: round as a new card starts out, faded in as far as it's shrunk while paging.
+function fillStyle(id) {
+  if (born.value && born.value.id === id) return { borderRadius: '192px' };
+  if (paged.value && paged.value[id]) return { opacity: paged.value[id].fill };
+  return null;
+}
 function cardStyle(i) {
   const b = born.value;
   if (b && props.cards[i].id === b.id) {
     const card = root.value && root.value.querySelector('.td-card'), top = card ? card.offsetTop : 48;
-    return { transform: 'translate(' + (b.x - CARD_W / 2 * BORN_SCALE) + 'px, ' + (b.y - top - 192 * BORN_SCALE) + 'px) scale(' + BORN_SCALE + ')', opacity: 0, borderRadius: '192px' };
+    return { transform: 'translate(' + (b.x - CARD_W / 2 * BORN_SCALE) + 'px, ' + (b.y - top - 192 * BORN_SCALE) + 'px) scale(' + BORN_SCALE + ')', opacity: 0 };
   }
-  if (paged.value) return paged.value[props.cards[i].id] || {};
+  if (paged.value) return (paged.value[props.cards[i].id] || {}).card || {};
   const style = { transform: cardTransform(i) };
   if (i === props.focus && props.lift) style.opacity = 1 - liftShare.value / 2;
   return style;
 }
 </script>
 <template>
-  <div ref="root" class="td fill" :class="{ on, zooming, instant, dragging, lifting, paging: !!page }">
+  <div ref="root" class="td fill" :class="{ on, zooming, instant, dragging, lifting, paging: !!page, 'to-presets': !!toPresets }">
+    <div class="td-backdrop fill" :style="toPresets ? { opacity: 1 - page.p } : null"></div><!-- the full-size timer's background, over the deck's -->
     <div v-if="canRemove" class="td-remove flex-col items-center" :style="{ transform: 'translate(' + CARD_X + 'px, ' + (firstCard + focus * STEP) + 'px)', opacity: liftShare }" @click="$emit('remove')">
       <svg class="td-bin" aria-hidden="true"><use href="#i-trash" /></svg>
       <span class="font-medium semibold">Remove</span>
     </div>
-    <div class="td-set" :style="{ transform: 'translateY(' + presets + 'px)' }">
+    <div class="td-set" :style="toPresets ? { transform: 'translateY(' + toPresets.presets + 'px)', opacity: page.p } : { transform: 'translateY(' + presets + 'px)' }">
       <p class="font-small bold">Set a timer</p>
       <div class="td-presets">
         <div v-for="m in PRESETS" :key="m" class="td-preset" @click="startAt(m, $event)"><span class="td-minutes font-medium semibold tabular">{{ m }}</span><span class="td-unit bold muted">MIN</span></div>
       </div>
     </div>
     <div v-for="(c, i) in cards" :key="c.id" class="td-card" :class="{ focus: i === focus, paged: paged && paged[c.id] }" :style="cardStyle(i)" :data-card="c.id" @click="$emit('pick', c.id)">
+      <div class="td-fill" :style="fillStyle(c.id)"></div>
       <div class="td-screen">
         <div class="td-rail flex-col justify-between">
           <div class="flex-col">

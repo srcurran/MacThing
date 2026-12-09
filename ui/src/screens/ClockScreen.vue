@@ -10,7 +10,7 @@ import TimerDeck, { firstCardAt, positionAt } from '../components/TimerDeck.vue'
 import ClaudeUsage from '../components/ClaudeUsage.vue';
 import BackActionIcon from '../components/BackActionIcon.vue';
 import { SESSION_MS, WEEK_MS, paceNumber, untilText, usageProviders, usageOf, usageName, usageUpdatedText } from '../usage.js';
-import { cards, timerOnScreen, startTimer, toggleTimer, resetTimer, removeTimer, removeCard, removeDoneTimers, cardRanOut } from '../timer.js';
+import { cards, timerOnScreen, startTimer, toggleTimer, resetTimer, removeTimer, removeCard, removeDoneTimers, cardRanOut, heldCard, removable, putAwayCard } from '../timer.js';
 const parts = computed(() => CT.parts(state.now));
 const face = computed(() => state.settings.clockFace);
 const time = computed(() => CT.clockText(parts.value));
@@ -73,7 +73,8 @@ screen.back = () => {
 // ---- The timer ----------------------------------------------------------------------------
 // Two views: the deck (TimerDeck.vue: the presets and every timer's card, one stack, top to bottom)
 // and one card full size (the rail and the dial, like the other views). With no timer of yours
-// going it opens on the deck, resting on the presets; with one, on that timer. The deck's stack
+// going it opens on the top card, full size (a meeting's countdown, or the last length used);
+// with one, on that timer. Swiping up from there pages through the cards; down, to the presets. The deck's stack
 // follows a finger dragging up or down and, let go, rests on the presets or with a card in the
 // middle: the nearest, or, let go moving, the next one that way. A swipe up or down on the
 // full-size timer pages to the next or previous one, full size (see "Paging" below). Resting on a card that's counting for 5 seconds zooms it up to full size. Tapping a
@@ -121,11 +122,11 @@ const restPosition = computed(() => (atPresets.value ? 0 : focusIndex.value + 1)
 const deckPosition = computed(() => (dragPosition.value == null ? restPosition.value : dragPosition.value));
 // A card that's gone (removed, say) leaves the focus on the one that took its place, and the
 // full-size view goes back to the deck. A meeting's countdown to its start, as the meeting
-// begins, carries on as its countdown to its end, full size if it was. One that's run its course
-// (a meeting over, or a finished countdown that's counted on past its end long enough) goes to
-// another countdown that's going (the next of back-to-back meetings, say), staying full size if
-// it was; with none, and the timer up on screen, the screen goes back to where it was before
-// the timer came up.
+// begins, carries on as its countdown to its end, full size if it was. While the timer's up, the
+// card you're on never runs its course by itself: a finished countdown (a meeting over, or a
+// timer of yours) stays, counting on past its end, until you move off it, and then it goes
+// (see heldCard below). Off screen, one that's run its course goes to another countdown that's
+// going (the next of back-to-back meetings, say).
 watch(focusIndex, i => { lastFocus = i; });
 const counting = c => c.status === 'running' && (c.kind === 'timer' || (c.kind === 'meeting' && c.id.indexOf('end|') === 0));
 watch(() => focused.value.id, id => {
@@ -137,31 +138,19 @@ watch(() => focused.value.id, id => {
     // A meeting first (the one ending first), then a timer of yours.
     const other = cards.value.find(c => c.kind === 'meeting' && counting(c)) || cards.value.find(counting);
     if (other) { focusId.value = other.id; return; }
-    focusId.value = id;
-    if (timerOnScreen.value) return leaveTimer();
   }
   focusId.value = id;
   if (timerView.value === 'timer') timerView.value = 'deck';
 });
-// Where the screen was before the timer came up (another screen, or another of the clock's
-// views), to go back to once the countdown on screen has run its course.
-let beforeTimer = null; // { screen, mode }
-watch([() => state.current, mode], ([current, m], [wasCurrent, wasMode]) => {
-  const up = current === 'clock' && m === 'timer', wasUp = wasCurrent === 'clock' && wasMode === 'timer';
-  if (!up || wasUp) return;
-  beforeTimer = { screen: wasCurrent, mode: wasMode };
-});
-function leaveTimer() {
-  const to = beforeTimer && beforeTimer.screen !== 'settings' && !CT.lockedTo ? beforeTimer : { screen: 'clock', mode: 'clock' };
-  beforeTimer = null;
-  if (CT.logEvent) CT.logEvent('[timer] countdown over: back to ' + to.screen + (to.screen === 'clock' ? ' (' + to.mode + ')' : ''));
-  timerView.value = 'deck';
-  atPresets.value = true;
-  // The clock goes back to the view it was on (the face, if that was the timer too).
-  if (to.screen !== 'clock') CT.show(to.screen);
-  mode.value = to.mode && to.mode !== 'timer' && modes.value.includes(to.mode) ? to.mode : 'clock';
-}
 watch(() => state.current === 'clock' && mode.value === 'timer', up => { timerOnScreen.value = up; }, { immediate: true });
+// The card you're on, while the timer's up, is held: it stays on the deck however long it's been
+// over (timer.js). Moving off a finished one (to another card, or away from the timer) puts it
+// away, so it isn't there when you come back.
+watch(() => (timerOnScreen.value ? focused.value.id : null), (id, prev) => {
+  const was = prev && prev !== id && cards.value.find(c => c.id === prev);
+  heldCard.value = id;
+  if (was && was.status === 'done') putAwayCard(was);
+}, { immediate: true });
 function focusOn(id) {
   focusId.value = id;
   atPresets.value = false;
@@ -212,15 +201,20 @@ function unzoom(then) {
   timerView.value = 'deck';
   zoomTimer = setTimeout(() => { endInstant(); zooming.value = false; if (then) then(); }, FRAME_MS);
 }
-/** Opening the timer: on the card asked for (full size); else back where it was left (the deck
- *  where it rested, or that card full size), unless that card's gone or its timer has finished;
- *  else on a timer of yours if one's going (full size), else the deck from its start. */
-let timerOpened = false;
+/** Opening the timer: on the card asked for (full size); else back where it was left (a card in
+ *  the deck, or that card full size), unless that card's gone or its timer has finished; else on
+ *  a timer of yours if one's going (full size), else the top card, full size (the next meeting's
+ *  countdown, say, or with nothing else the last length used, ready to start): swipe up for the
+ *  cards under it, down for the presets. Until you touch it, the top card it opened on isn't
+ *  "where it was left": it follows the top card as cards come in (the calendar, loading after a
+ *  reload, adds the meetings above the last length used) and opening again picks the top afresh. */
+let timerOpened = false, onTopCard = false;
 function openTimer(id) {
   clearTimeout(settleTimer);
-  const left = !id && timerOpened && cards.value.some(c => c.id === focusId.value)
+  const left = !id && timerOpened && !onTopCard && !atPresets.value && cards.value.some(c => c.id === focusId.value)
     && focused.value.status !== 'done';
   timerOpened = true;
+  onTopCard = false;
   if (left) {
     if (timerView.value === 'deck') settle();
     return;
@@ -228,11 +222,17 @@ function openTimer(id) {
   const mine = cards.value.filter(c => c.kind === 'timer');
   if (id && cards.value.some(c => c.id === id)) focusId.value = id;
   else if (mine.length) { if (focused.value.kind !== 'timer') focusId.value = mine[0].id; }
-  else return restOn(0);
+  else { focusId.value = cards.value[0].id; onTopCard = true; }
   atPresets.value = false;
   timerView.value = 'timer';
 }
+watch(() => cards.value[0].id, top => {
+  if (onTopCard && timerFull.value && !page.value) focusId.value = top;
+});
+// Anything you do on the timer makes where it is yours.
+const touched = () => { onTopCard = false; };
 function startFromPreset(minutes) {
+  touched();
   focusOn(startTimer(minutes));
 }
 // The last length used, started from its card: full size, it stays full size, on the new timer.
@@ -241,6 +241,7 @@ function startLast(minutes) {
   else startFromPreset(minutes);
 }
 function pickCard(id) {
+  touched();
   if (lift.value) return keepCard();
   focusId.value = id;
   atPresets.value = false;
@@ -256,6 +257,7 @@ function backToDeck() {
 // used; on a meeting's countdown (which can't be paused) or a finished timer it goes back to the
 // deck, as a tap anywhere else on the screen does.
 function tapTimer() {
+  touched();
   if (mode.value !== 'timer' || timerView.value !== 'timer') return;
   const card = focused.value;
   if (card.kind === 'last') return startLast(card.total / 60000);
@@ -342,10 +344,12 @@ watch(() => mode.value === 'timer' && state.current === 'clock', up => {
 // slides off while the next comes in under it and grows back to full size (TimerDeck.vue draws
 // it). Let go past halfway, or flicked, it carries on; otherwise it goes back. At the end, the
 // full-size timer takes over again with no fade. Above the first timer is "Set a timer": pulled
-// down far enough (or flicked), it goes back to the deck, on the presets. Past the last timer
+// down, the card follows the finger back toward its place in the deck under the presets, which
+// come in above it; let go a third of the way (or flicked), it carries on and the deck takes over
+// there, resting on the presets; otherwise it goes back. Past the last timer
 // there's nothing to page to: it gives a little and springs back.
 const PAGE_MS = 450, PAGE_SPAN = 480 + 32; // a whole page: the screen's height and the gap between cards
-const page = ref(null); // { from, to, dir, p }: card ids, +1 to the next (finger going up), 0–1
+const page = ref(null); // { from, to, dir, p, presets }: card ids, +1 to the next (finger going up), 0–1; presets: down to them
 let pageFrame = 0, pageDrag = false, pageSettling = false;
 function pageNeighbour(dir) {
   const j = focusIndex.value + dir;
@@ -367,8 +371,14 @@ function finishPage(done) {
   pageSettling = false;
   const pg = page.value;
   page.value = null;
-  if (done && pg && cards.value.some(c => c.id === pg.to)) { focusId.value = pg.to; atPresets.value = false; }
-  timerView.value = 'timer';
+  if (done && pg && pg.presets) {
+    // It's drawn just as the deck rests on the presets, so the deck takes over with nothing to see.
+    focusId.value = cards.value[0].id;
+    atPresets.value = true;
+  } else {
+    if (done && pg && cards.value.some(c => c.id === pg.to)) { focusId.value = pg.to; atPresets.value = false; }
+    timerView.value = 'timer';
+  }
   clearTimeout(zoomTimer);
   zoomTimer = setTimeout(endInstant, FRAME_MS);
 }
@@ -392,21 +402,20 @@ function settlePage(done, ease) {
 // there's nothing to page to: the page starts to go, slower and slower, and stops short (at most
 // END_GIVE of a page), then springs back when let go.
 const END_GIVE = 0.12;
+// Down from the top card, there's the presets: it follows the finger all the way there (see
+// TimerDeck.vue's toPresets), over the distance the card moves.
+const TO_PRESETS_SPAN = 244 + 48;
 function dragPage(dy) {
   const dir = dy < 0 ? 1 : -1, to = pageNeighbour(dir), share = Math.abs(dy) / PAGE_SPAN;
   if (!page.value) startPage();
+  if (dir < 0 && !to) return void (page.value = { from: focused.value.id, to: null, dir, presets: true, p: Math.min(1, dy / TO_PRESETS_SPAN) });
   page.value = { from: focused.value.id, to, dir, p: to ? Math.min(1, share) : END_GIVE * (1 - Math.exp(-share / END_GIVE)) };
 }
-const TO_PRESETS_PX = 50;
 function dragPageEnd(dy, vy) {
   pageDrag = false;
   const pg = page.value;
   if (!pg) return;
-  if (!pg.to && pg.dir < 0 && (vy > FLICK_PX_MS || dy > TO_PRESETS_PX)) {
-    cancelAnimationFrame(pageFrame);
-    page.value = null;
-    return void unzoom(() => restOn(0)); // the card shrinks back into the deck as it slides down
-  }
+  if (pg.presets) return settlePage(Math.abs(vy) > FLICK_PX_MS ? vy > 0 : pg.p > 0.35);
   if (!pg.to) return settlePage(false);
   const along = -vy * pg.dir; // px/ms the page's way
   settlePage(Math.abs(vy) > FLICK_PX_MS ? along > 0 : pg.p > 0.5);
@@ -415,6 +424,7 @@ function dragPageEnd(dy, vy) {
 // most); sideways, the card in focus slides with it, only when the finger started on one (or on
 // the bin under it).
 screen.drag = (dx, dy, axis, target) => {
+  if (mode.value === 'timer') touched();
   if (mode.value !== 'timer' || pageSettling) return false;
   if (pageDrag || timerView.value === 'timer') {
     if (axis !== 'y') return false;
@@ -426,7 +436,7 @@ screen.drag = (dx, dy, axis, target) => {
     if (!lifting.value && !(target && target.closest && target.closest('.td-card, .td-remove'))) return false;
     if (!lifting.value) { lifting.value = true; liftFrom = lift.value; clearTimeout(settleTimer); }
     const aside = liftFrom - dx;
-    lift.value = focused.value.kind === 'last' ? Math.max(0, Math.min(LAST_GIVE_PX, aside / 4)) : Math.max(0, Math.min(LIFT_PX + 24, aside));
+    lift.value = !removable(focused.value) ? Math.max(0, Math.min(LAST_GIVE_PX, aside / 4)) : Math.max(0, Math.min(LIFT_PX + 24, aside));
     return;
   }
   if (lift.value) keepCard();
@@ -436,7 +446,7 @@ screen.drag = (dx, dy, axis, target) => {
 screen.dragEnd = (dx, vx, axis, dy, vy) => {
   if (pageDrag) return dragPageEnd(dy, vy);
   if (axis === 'x') {
-    const arm = focused.value.kind !== 'last' && (Math.abs(vx) > FLICK_PX_MS ? vx < 0 : lift.value > LIFT_ARM_PX);
+    const arm = removable(focused.value) && (Math.abs(vx) > FLICK_PX_MS ? vx < 0 : lift.value > LIFT_ARM_PX);
     lifting.value = false;
     removing.value = arm;
     lift.value = arm ? LIFT_PX : 0;
@@ -449,6 +459,7 @@ screen.dragEnd = (dx, vx, axis, dy, vy) => {
 };
 let lastPress = 0;
 screen.press = () => {
+  if (mode.value === 'timer') touched();
   if (mode.value !== 'timer') return false;
   if (lift.value) return void keepCard();
   const card = focused.value, t = performance.now();
