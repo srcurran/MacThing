@@ -40,14 +40,35 @@ export function initializeRuntime(state) {
   };
 
   var connected = false;
-  var gotConfig = false;
   var lastMsgAt = 0;
+
+  // "Waiting for your Mac" stays up until the Mac has sent everything (its 'synced' comes last)
+  // and the fonts have loaded. A page that showed itself on the first message of any kind, after a
+  // reload, drew the device's own clock (1 Jan 1970), Now Playing as if nothing were playing, and
+  // the big serif numbers blank while their font loaded.
+  // The full update starts with 'config' (configAt: when it came, 0 for not since connecting), so
+  // the page stops asking for it there; asking until 'synced' would have the bridge start a second
+  // full update, art and all, while a slow device was still taking in the first.
+  // A bridge from before 'synced' never sends it (another checkout's dev run can leave this UI on
+  // the device): SYNC_WAIT_MS after its 'config', show the screens anyway.
+  var synced = false, fontsLoaded = false, configAt = 0, SYNC_WAIT_MS = 5000;
+  (function loadFonts() {
+    var done = function () { fontsLoaded = true; showIfReady(); };
+    if (!document.fonts || !document.fonts.load) return done();
+    // Every face the screens draw with: Inter's weights, the serif, and the serif's italic x (usage).
+    var faces = [['300 22px Inter', '0aA'], ['400 22px Inter', '0aA'], ['500 22px Inter', '0aA'], ['600 22px Inter', '0aA'], ['700 22px Inter', '0aA'],
+      ['600 100px Merriweather', '0aA'], ['italic 600 100px Merriweather', 'x']];
+    Promise.all(faces.map(function (f) { return document.fonts.load(f[0], f[1]); })).then(done, done);
+    setTimeout(done, 3000); // a font that never loads mustn't keep the Mac out
+  })();
+  function showIfReady() { state.offline = !(connected && synced && fontsLoaded); }
 
   window.__carthingReceive = function (msg) {
     lastMsgAt = performance.now();
     if (msg.type === 'bye') return setConnected(false);
     setConnected(true);
-    if (msg.type === 'config') { CT.config = msg.config; gotConfig = true; restoreDevScreen(); }
+    if (msg.type === 'synced') { synced = true; showIfReady(); }
+    if (msg.type === 'config') { CT.config = msg.config; configAt = performance.now(); restoreDevScreen(); }
     else if (msg.type === 'tick') { syncClock(msg.now - Date.now()); clock.tz = msg.tzMinutes || 0; }
     else if (msg.type === 'settings') state.settings = msg.settings;
     else if (msg.type === 'appearance') macDark = msg.dark;
@@ -67,9 +88,9 @@ export function initializeRuntime(state) {
   function setConnected(on) {
     if (on !== connected) offlineSince = on ? 0 : performance.now();
     if (on && !connected) opening = true;
-    if (!on) CT.lockedTo = null; // no Mac to say it's still locked; it says again on reconnecting
+    if (!on) { CT.lockedTo = null; synced = false; configAt = 0; } // no Mac to say it's still locked; it says again on reconnecting, with everything else
     connected = on;
-    state.offline = !on;
+    showIfReady();
   }
 
   // ---- Time (the device clock is never set, so everything uses the Mac's) -------------
@@ -726,7 +747,8 @@ export function initializeRuntime(state) {
 
   setInterval(function () {
     if (connected && performance.now() - lastMsgAt > 6500) setConnected(false);
-    if (!connected || !gotConfig) CT.send({ type: 'hello' }); // ask the bridge for full state
+    if (connected && !synced && configAt && performance.now() - configAt > SYNC_WAIT_MS) { synced = true; showIfReady(); }
+    if (!connected || !configAt) CT.send({ type: 'hello' }); // ask the bridge for full state
     // The Mac is gone, so nothing will send us a screen message: go dark on our own. The device's
     // own watchdog (device/sleepd.sh) kills the backlight at the same point; this just means the
     // panel shows black rather than "Waiting for your Mac" even without it installed.

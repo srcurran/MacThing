@@ -248,6 +248,7 @@ try {
     CT.dayNumber = function (ms, tz) { return dayNumber(ms, tz == null ? 0 : tz); };`);
   await send({ type: 'settings', settings });
   await send({ type: 'appearance', dark: true });
+  await send({ type: 'synced' }); // the reload's own may not have come yet: lift "Waiting for your Mac"
   await send({ type: 'screen', on: true });
   await tick();
   await send({ type: 'calendar', calendar });

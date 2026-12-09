@@ -86,6 +86,7 @@ try {
   // ticking in their place (the page shows "Waiting for your Mac" after 6.5s without a message).
   await evaluate('window.__mockReceive = window.__carthingReceive; window.__carthingReceive = function () {}; CT.send = function () {}');
   ticker = setInterval(() => send({ type: 'tick', now: Date.now(), tzMinutes: -new Date().getTimezoneOffset() }).catch(() => {}), 2000);
+  await send({ type: 'synced' }); // lifts "Waiting for your Mac" if the bridge's own hasn't come yet
   await evaluate(`(function () { var s = document.createElement('style'); s.textContent = ${JSON.stringify(ORIGINAL_CSS)}; document.head.appendChild(s); })()`);
   const settings = await evaluate('JSON.parse(JSON.stringify(CT.settings))');
   await fs.mkdir(out, { recursive: true });

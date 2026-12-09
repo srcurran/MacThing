@@ -73,6 +73,7 @@ try {
   const settings = { theme: 'dark', clock24h: false, artBackground: false, clockFace: 'analog', calendarDays: 2, brightness: 0, location: { mode: 'auto' } };
   await message({ type: 'settings', settings });
   await message({ type: 'screen', on: true });
+  await message({ type: 'synced' }); // the reload's own may not have come yet: lift "Waiting for your Mac"
   await tick(Date.UTC(2026, 8, 22, 14, 35));
   const now = Date.UTC(2026, 8, 22, 14, 35);
   await message({ type: 'nowPlaying', np: { active: true, title: 'A very long title that needs to fit within the available left rail without hiding the album or the progress bar', artist: 'Example artist', album: 'Example album', duration: 300, elapsed: 100, playing: true, rate: 1, artworkKey: null } });
