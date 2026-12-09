@@ -356,7 +356,8 @@ native/           Swift helpers + build script (output in native/bin, git-ignore
 ui/               device UI source (Vue 3, 800×480)
   src/            App.vue, reactive bridge state, components/, screens/
   js/             core.js (hardware input, channel, sleep and volume logic)
-  css/app.css     one stylesheet: tokens, components, bespoke controls, then utility classes
+  css/tokens.css  fonts, palette and theme tokens (loaded first)
+  css/app.css     the rules: base, components, bespoke controls, then utility classes
 dist/ui/          generated device bundle and local assets (git-ignored)
 vite.config.js    Vue compiler and Chromium 69 classic-script build
 device/           sleepd.sh (sleep watchdog) and dimmerd.sh (auto-brightness), installed by setup-device
@@ -376,8 +377,8 @@ The device UI is a Vue 3 app. Repeated layouts live in `ui/src/components/`; scr
 props and named slots, and `ui/src/state.js` connects bridge messages to reactive data.
 The existing hardware-input and reconnect protocol lives in `ui/js/core.js`.
 
-Presentation has one owner: `ui/css/app.css` defines shared typography and component
-styles. Layout (display, direction, alignment, gap) comes from a small set of single-purpose
+Presentation lives in two files: `ui/css/tokens.css` names the fonts, colours and theme values,
+and `ui/css/app.css` defines shared typography and component styles from them. Layout (display, direction, alignment, gap) comes from a small set of single-purpose
 utility classes at the end of the stylesheet, such as `.flex-col`, `.gap-12` and `.fill`. A class
 named after what something is (`.volume-hud`, `.art-layer`) keeps its own rules when it does
 several things. Components own their wrappers and default classes; screens pass content.
