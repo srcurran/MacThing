@@ -111,3 +111,11 @@ await ohsee.snapshot('clock');
 
 await show('settings');
 await ohsee.snapshot('settings');
+
+// A newer release: the "New version available" chip, over Now Playing and over the clock.
+await send({ type: 'update', update: { available: true, latest: '9.9.9' } });
+await send({ type: 'nowPlaying', np: { active: true, artist: 'Cate Le Bon', title: 'Moderation', album: 'Pompeii', artworkKey: 'fixture-art', duration: 250, elapsed: 62, rate: 0, playing: false } });
+await show('nowplaying');
+await ohsee.snapshot('update-nowplaying');
+await show('clock');
+await ohsee.snapshot('update-clock');

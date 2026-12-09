@@ -1,7 +1,7 @@
 <script setup>
 import { computed, ref } from 'vue';
 import { state, CT } from '../state.js';
-// A newer MacThing release: a small "Upgrade available" chip in the top-right corner, on every
+// A newer MacThing release: a small "New version available" in the bottom-left corner, on every
 // screen, until it's dismissed. A tap on it opens Settings, whose top row ("Update available") is
 // where the upgrade lives from then on; a tap anywhere else dismisses it (that tap still does what
 // it does there), and so does opening Settings any other way. Dismissed is per version, kept
@@ -31,5 +31,5 @@ window.addEventListener('pointerdown', (e) => {
 CT.onSecond(() => { if (latest.value && state.current === 'settings' && dismissed.value !== latest.value) dismiss(); });
 </script>
 <template>
-  <div class="update-badge" :class="{ on: show }">Upgrade available</div>
+  <div class="update-badge" :class="{ on: show }">New version available</div>
 </template>
