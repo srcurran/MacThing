@@ -58,7 +58,7 @@ const appearance = new MacAppearance();
 // Checks GitHub for a newer release; "Update now" on the settings page installs it, and the bridge
 // then exits so the login agent starts the new version.
 const updater = new Updater({ dev: process.argv.includes('--watch'), onUpdated: () => shutdown() });
-const updateMessage = () => ({ type: 'update', update: { available: updater.state.available, latest: updater.state.latest } });
+const updateMessage = () => ({ type: 'update', update: { available: updater.state.available, latest: updater.state.latest, current: updater.state.current } });
 const power = new MacPower(paths.bin);
 // You're at the Mac: awake, unlocked, display on, and some input in the last few minutes.
 const reminders = new Reminders({

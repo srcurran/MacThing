@@ -10,7 +10,7 @@ export const state = reactive({
   // The Mac's Apple emoji as data URLs, {'🔥': …, '💀': …, '🕶️': …}; empty until the Mac sends them.
   emoji: {},
   // A newer MacThing release than the Mac is running: { available, latest } (bridge/update.js).
-  update: { available: false, latest: null },
+  update: { available: false, latest: null, current: null },
   volume: 0, volumeUnsupported: false, volumeNote: '', volumeIcon: '', showVolume: false,
   flash: { icon: 'play', color: '', key: 0 }, flashing: false, toast: '', note: '', showNote: false,
   // The back button's usage refresh: '' idle, 'spin' (the ⟳ turns once), 'pending' (••• until the

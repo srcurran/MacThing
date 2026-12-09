@@ -50,7 +50,8 @@ screen.press = () => {
 </script>
 <template>
   <section id="screen-settings" class="screen fill flex" :class="{ active: state.current === 'settings', leaving: state.leaving === 'settings' }">
-    <LeftRail title="Settings" variant="instructions">
+    <!-- The version MacThing runs, as on the Mac page, where the weather's "Updated" sits. -->
+    <LeftRail title="Settings" variant="instructions" :lower-content="state.update.current ? 'Version ' + state.update.current : ''">
       <template #subtitle>Turn the knob to choose.<br />Press it to change.</template>
     </LeftRail>
     <ScreenStage class="bg-panel"><div class="s-list"><div class="s-rows" :style="{ transform: 'translateY(' + -scrolled * 64 + 'px)' }">
