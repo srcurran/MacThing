@@ -73,6 +73,7 @@ try {
   const settings = { theme: 'dark', clock24h: false, artBackground: false, clockFace: 'analog', calendarDays: 2, brightness: 0, location: { mode: 'auto' } };
   await message({ type: 'settings', settings });
   await message({ type: 'screen', on: true });
+  await message({ type: 'synced' }); // the reload's own may not have come yet: lift "Waiting for your Mac"
   await tick(Date.UTC(2026, 8, 22, 14, 35));
   const now = Date.UTC(2026, 8, 22, 14, 35);
   await message({ type: 'nowPlaying', np: { active: true, title: 'A very long title that needs to fit within the available left rail without hiding the album or the progress bar', artist: 'Example artist', album: 'Example album', duration: 300, elapsed: 100, playing: true, rate: 1, artworkKey: null } });
@@ -104,7 +105,7 @@ try {
   await message({ type: 'perpetual', perpetual: { status: 'ok', day: 20718, dataUrl: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==' } });
   await message({ type: 'nowPlaying', np: { active: false } });
   await capture('idle');
-  assert.match(await evaluate('document.querySelector("#screen-nowplaying .left-rail").textContent'), /September\s*22\s*Tuesday\s*2:35/, 'Nothing playing: the date and time');
+  assert.match(await evaluate('document.querySelector("#screen-nowplaying .left-rail").textContent'), /Tuesday\s*Sep 22\s*2:35 PM/, 'Nothing playing: the day, the date and the time');
   assert.equal(await evaluate('!!document.querySelector("#screen-nowplaying .np-placeholder")'), false, 'and the perpetual cover in place of the art');
   await message({ type: 'weather', weather: { status: 'noLocation', reason: 'denied' } });
   await evaluate("CT.show('weather')");

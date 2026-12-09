@@ -11,13 +11,12 @@ import { fitRailTitle } from '../fit-title.js';
 const root = ref(null), rail = ref(null);
 const np = computed(() => state.np);
 const album = computed(() => !np.value.active ? '' : np.value.album || (np.value.kind !== 'music' && np.value.source ? np.value.source.name : '') || '');
-// Nothing playing: the perpetual calendar. The rail shows the month, the date and the day, with the
-// time where the progress bar goes, and today's cover takes the album art's place (state.js).
+// Nothing playing: the perpetual calendar. The rail shows the day, the date ("Dec 9") and the time
+// ("10:46 AM"), and today's cover takes the album art's place (state.js).
 // Read to the minute, so the screen isn't redrawn every second for text that changes once a minute.
 const minute = computed(() => Math.floor(state.now / 60000));
 const parts = computed(() => CT.parts(minute.value * 60000));
-const IDLE = computed(() => ({ eyebrow: CT.MONTHS[parts.value.month], title: String(parts.value.date), subtitle: CT.DAYS[parts.value.day] }));
-const time = computed(() => CT.clockText(parts.value).time);
+const IDLE = computed(() => ({ eyebrow: CT.DAYS[parts.value.day], title: CT.MONTHS[parts.value.month].slice(0, 3) + ' ' + parts.value.date, subtitle: CT.timeText(minute.value * 60000) }));
 const coverUrl = computed(() => calendarCover.value ? calendarCover.value.dataUrl : '');
 const stageArt = computed(() => artworkUrl.value || coverUrl.value);
 const icon = computed(() => np.value.active && np.value.source ? np.value.source.icon : '');
@@ -37,8 +36,9 @@ const remaining = computed(() => state.settings.trackTime === 'remaining');
 const trackTime = computed(() => !np.value.duration ? '' : remaining.value ? '–' + durationText(left.value) : durationText(np.value.duration));
 function fitTitle() { fitRailTitle(rail.value, np.value.active); }
 // Separate sources, so the title is only measured again when one of them changes, not whenever a
-// Now Playing message (every 15s, and with each play/pause) replaces state.np.
-watch([() => np.value.active, () => np.value.artist, () => np.value.title, album, () => state.current], () => nextTick(fitTitle));
+// Now Playing message (every 15s, and with each play/pause) replaces state.np. The idle date
+// refits at midnight, since each day's date has its own size.
+watch([() => np.value.active, () => np.value.artist, () => np.value.title, album, () => state.current, () => IDLE.value.title], () => nextTick(fitTitle));
 watch(() => [state.np, state.npAt], updateProgress);
 // Touch: tapping the media card (the art) plays or pauses, the same as a knob press; a tap
 // elsewhere on the screen does nothing. With nothing playing, tapping today's calendar cover has
@@ -167,9 +167,8 @@ onUnmounted(() => { clearInterval(timer); stopPaging(); if (removeGestures) remo
 <template>
   <section ref="root" id="screen-nowplaying" class="screen fill flex" :class="{ active: state.current === 'nowplaying', leaving: state.leaving === 'nowplaying', idle: !np.active, 'idle-cover': !np.active && !!coverUrl, paused: np.active && !np.playing, 'no-duration': np.active && !np.duration, paging: !!page }">
     <LeftRail ref="rail" :variant="np.active ? 'media' : 'date'" :eyebrow="np.active ? np.artist : IDLE.eyebrow" :title="np.active ? np.title : IDLE.title" :subtitle="np.active ? album : IDLE.subtitle" :muted-subtitle="np.active && !np.album">
-      <template #lower>
-        <div v-if="np.active" class="np-progress flex items-center gap-8 primary"><UiProgress :value="fraction" /><span class="np-duration flex-none regular" :class="{ tabular: remaining }">{{ trackTime }}</span></div>
-        <span v-else class="np-time">{{ time }}</span>
+      <template v-if="np.active" #lower>
+        <div class="np-progress flex items-center gap-8 primary"><UiProgress :value="fraction" /><span class="np-duration flex-none regular" :class="{ tabular: remaining }">{{ trackTime }}</span></div>
       </template>
     </LeftRail>
     <ScreenStage :class="{ 'bg-panel': hasArt || coverUrl }"><!-- behind art: one continuous background, so nothing is left as a square when the art fades -->

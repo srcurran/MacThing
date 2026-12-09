@@ -342,6 +342,9 @@ function pushAll(target) {
   target.send(updateMessage());
   target.send({ type: 'screen', on: screenOn !== false }); // the page may have gone dark by itself
   pushLock(target);
+  // Last: the page keeps "Waiting for your Mac" up until this, so it never shows a screen without
+  // the Mac's time or what's playing (the device's own clock says 1970).
+  target.send({ type: 'synced' });
 }
 
 // ---- Screen sleep ---------------------------------------------------------

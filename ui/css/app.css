@@ -267,10 +267,10 @@ h3 {
 .usage-week .rail-skull {
   font-size: 0.9em;
 }
-/* The big label sits close under its eyebrow, with more room below it. */
-.left-rail .left-rail-content > .font-huge {
+/* On every screen the title sits 8px under its eyebrow; the subtitle keeps the stack's 12px gap.
+   Without an eyebrow (Settings) the title starts at the top. */
+.left-rail .left-rail-content > * + h2 {
   margin-top: 8px;
-  margin-bottom: 12px;
 }
 .screen-stage {
   position: relative;
@@ -727,10 +727,13 @@ h3 {
 /* ===== nowplaying ===== */
 /* Now Playing. State classes (idle, paused, no-duration) sit on #screen-nowplaying. */
 
+/* The margin keeps the text at least 24px above the progress bar: fit-title.js sizes the title
+   to this box, then cuts it off with … if even the smallest size doesn't fit. */
 #screen-nowplaying .left-rail-content {
   flex: 1;
   min-height: 0;
   overflow: hidden;
+  margin-bottom: 24px;
 }
 #screen-nowplaying .left-rail-content > * {
   flex: none;
@@ -874,9 +877,6 @@ h3 {
 }
 .idle:not(.idle-cover) .art-layer {
   visibility: hidden;
-}
-.np-time {
-  color: var(--text); /* full strength, not the rail's muted foot */
 }
 
 /* ===== weather ===== */
@@ -1245,8 +1245,8 @@ h3 {
   padding: var(--panel-inset-y) var(--panel-inset-x);
   box-sizing: border-box;
 }
-/* As in the rail (.left-rail .left-rail-content > .font-huge, then its 12px gap): the big label
-   8px under its eyebrow, 24px over the line below, so the card and the full-size timer match. */
+/* As in the rail (.left-rail .left-rail-content > * + h2, then its 12px gap): the big label
+   8px under its eyebrow, 12px over the line below, so the card and the full-size timer match. */
 .td-time {
   margin: 8px 0 24px;
 }

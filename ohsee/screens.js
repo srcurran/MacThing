@@ -59,6 +59,8 @@ await page.evaluate((now) => {
   for (let i = 0; i < 15; i++) window.fixtureReceive({ type: 'tick', now, tzMinutes: 0 });
   setInterval(() => window.fixtureReceive({ type: 'tick', now, tzMinutes: 0 }), 1000);
 }, NOW);
+// The bridge's last message after a (re)connect: until it, "Waiting for your Mac" stays up.
+await send({ type: 'synced' });
 await send({ type: 'weather', weather: {
   status: 'ok', place: 'Falmouth', utcOffset: 0, updatedAt: NOW, current: { temp: 68, code: 2, isDay: true },
   hourly: Array.from({ length: 11 }, (_, i) => ({ t: NOW + i * HOUR, temp: 68 - i, code: i < 4 ? 2 : 61, isDay: i < 5, pop: 10 + i * 8 })),
