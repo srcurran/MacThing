@@ -19,7 +19,8 @@ function widestWord(t, words) {
 
 /**
  * Sizes a LeftRail's title (`rail`: the component, with titleElement and subtitleElement) to fit.
- * `active` false (nothing playing: the date) puts back the title's own size.
+ * `active` false (nothing playing: the date, "Dec 9") puts back the title's own size, then shrinks
+ * it only as far as that day's date needs to fit the rail's width: "Dec 9" ~100px, "May 20" ~76px.
  */
 export function fitRailTitle(rail, active) {
   const t = rail && rail.titleElement;
@@ -27,7 +28,16 @@ export function fitRailTitle(rail, active) {
   if (!t || !content) return;
   t.style.webkitLineClamp = '';
   t.classList.remove('break-word');
-  if (!active) { t.style.fontSize = ''; t.style.lineHeight = ''; return; }
+  if (!active) {
+    t.style.fontSize = ''; t.style.lineHeight = '';
+    const width = widestWord(t, [t.textContent || '']);
+    if (width > t.clientWidth) {
+      const style = getComputedStyle(t), scale = t.clientWidth / width;
+      t.style.fontSize = Math.floor(parseFloat(style.fontSize) * scale) + 'px';
+      t.style.lineHeight = Math.round(parseFloat(style.lineHeight) * scale) + 'px';
+    }
+    return;
+  }
   // The browser can wrap after a hyphen or en dash, so "Three-Legged" is measured as "Three-"
   // and "Legged" rather than as one word.
   const words = (t.textContent || '').match(/[^\s\-‐–]+[\-‐–]*|[\-‐–]+/g) || [];
