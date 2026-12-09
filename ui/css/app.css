@@ -713,16 +713,16 @@ h3 {
   }
 }
 
-/* A newer release: a chip in the top-right corner until a tap clears it (UpdateBadge.vue). */
-/* A square tab flush in the top-right corner, above the weather's hours and the calendar's
-   "Today", taking as little of the screen as it can. */
+/* A newer release: "New version available" in the bottom-left corner until a tap clears it
+   (UpdateBadge.vue). Plain text in the muted grey of the rails' bottom line ("Updated 8:48 AM"),
+   no tab behind it, taking as little of the screen as it can. It sits under the meeting and
+   reminder alerts. */
 .update-badge {
   position: absolute;
-  top: 0;
-  right: 0;
-  padding: 6px 14px;
-  background: var(--hud-bg); /* solid, like the volume pill: it sits over art and text */
-  color: var(--text);
+  left: 0;
+  bottom: 0;
+  padding: 8px 14px 10px 24px; /* lines up with the screens' 24px left edge */
+  color: var(--muted);
   font-size: 17px;
   line-height: 22px;
   font-weight: 600;
@@ -735,16 +735,16 @@ h3 {
   opacity: 1;
   pointer-events: auto; /* a tap on it opens Settings (UpdateBadge.vue) */
 }
-/* Its tap target: the chip is only 34px tall and pressed against the bezel, and on the device a
-   finger aimed at it lands as much as ~80px lower, so the zone reaches 100px down and past its
-   left end. While the chip shows, a tap there opens Settings rather than reaching the screen. */
+/* Its tap target: the chip is small and pressed against the bezel, so the zone reaches a little
+   past its top (not as far as Now Playing's progress bar) and its right end. While the chip
+   shows, a tap there opens Settings rather than reaching the screen. */
 .update-badge::before {
   content: "";
   position: absolute;
-  top: 0;
-  right: 0;
-  bottom: -66px;
-  left: -32px;
+  top: -12px;
+  right: -32px;
+  bottom: 0;
+  left: 0;
 }
 
 .toast {
