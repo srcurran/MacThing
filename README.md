@@ -7,7 +7,7 @@ No reflashing: this runs on the community firmware you already have, replaces th
 device shows, and can be undone with one command. Nothing is installed on the device that a
 `npm run restore-device` doesn't put back.
 
-[Version 1.1.0](https://github.com/srcurran/MacThing/releases) · [Changelog](CHANGELOG.md) · [Figma artwork and video source](https://www.figma.com/design/Xw7pn5j4QZ8Ns237keo3ev/MacThing?node-id=327-1567)
+[Version 1.2.0](https://github.com/srcurran/MacThing/releases) · [Changelog](CHANGELOG.md) · [Figma artwork and video source](https://www.figma.com/design/Xw7pn5j4QZ8Ns237keo3ev/MacThing?node-id=327-1567)
 
 https://github.com/user-attachments/assets/bae1ab1a-63c3-4b50-8840-2d3ef3a6e8e8
 
@@ -18,6 +18,14 @@ https://github.com/user-attachments/assets/bae1ab1a-63c3-4b50-8840-2d3ef3a6e8e8
 _Every screen here is captured from the Car Thing itself at 800×480 with fixture data
 (`npm run mock-screens`), then mounted in the device mockups in Figma, with the album art
 background on. [docs/1.0.0](docs/1.0.0/README.md) lists every screen and which album is behind it._
+
+## New in 1.2.0
+
+- **Timers open on a timer:** the top card full size (the next meeting or the last length you used), with a smooth pull down to the presets.
+- **Nothing playing** reads the day, date and time down the rail.
+- **Version and updates:** the device's Settings shows the version, the update notice is a quiet "New version available" in the corner, and the Mac page can sign you up for email updates.
+
+The full list is in the [changelog](CHANGELOG.md).
 
 ## New in 1.1.0
 
