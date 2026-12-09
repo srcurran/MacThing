@@ -111,6 +111,8 @@ await press('2'); // back to the agenda
 await show('clock');
 await ohsee.snapshot('clock');
 
+// The bridge sends the version it runs; Settings shows it at the bottom of its rail.
+await send({ type: 'update', update: { available: false, latest: null, current: '1.1.0' } });
 await show('settings');
 await ohsee.snapshot('settings');
 
