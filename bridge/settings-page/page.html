@@ -146,6 +146,11 @@
   .nav-dot { display: inline-block; width: 7px; height: 7px; margin-left: 8px; border-radius: 50%; background: var(--accent); vertical-align: 2px; }
   .nav-dot[hidden] { display: none; }
   @media (max-width: 520px) { .update, #updates .row { flex-wrap: wrap; } }
+  .signup { display: flex; gap: 8px; margin-top: 12px; max-width: 420px; }
+  .signup input[type=email] { flex: 1; min-width: 0; padding: 6px 12px; font: inherit; font-size: 14px; color: var(--text);
+    background: var(--bg); border: 1px solid var(--line); border-radius: 9px; outline-color: var(--accent); }
+  #signupStatus { margin-top: 8px; min-height: 1.4em; }
+  .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   .saved { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: var(--text); color: var(--bg);
     padding: 8px 14px; border-radius: 99px; font-size: 13px; opacity: 0; transition: opacity .2s; pointer-events: none; }
   .saved.on { opacity: 1; }
@@ -286,6 +291,17 @@
         <div class="row"><div><div class="label" id="uTitle"></div><div class="note" id="uNote"></div></div>
           <button type="button" class="btn" id="uButton"></button></div>
       </section>
+      <section>
+        <h3 class="subhead">Email updates</h3>
+        <div class="note">An email when there’s a new version. Nothing else</div>
+        <form class="signup" id="signup" method="post" action="https://buttondown.com/api/emails/embed-subscribe/srcurran-macthing" target="_blank">
+          <label class="visually-hidden" for="signupEmail">Email address</label>
+          <input type="email" id="signupEmail" name="email" placeholder="you@example.com" autocomplete="email" required>
+          <input type="hidden" name="embed" value="1">
+          <button type="submit" class="btn">Subscribe</button>
+        </form>
+        <div class="note" id="signupStatus" role="status"></div>
+      </section>
     </div>
 
     <div class="settings-panel" id="reminders" hidden role="region" aria-labelledby="category-title">
@@ -418,6 +434,27 @@
   }
   $('#updateNow').addEventListener('click', (e) => updateAction(e.currentTarget.dataset.action));
   $('#uButton').addEventListener('click', (e) => updateAction(e.currentTarget.dataset.action));
+
+  // Email updates: signs up through the bridge, which asks the MacThing site. When Buttondown wants
+  // to check the person itself (or the site can't be reached), its own page opens in a new tab.
+  $('#signup').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const form = e.currentTarget, button = form.querySelector('button'), status = $('#signupStatus');
+    const say = (text, warn = false) => { status.textContent = text; status.classList.toggle('warn', warn); };
+    button.disabled = true;
+    say('Subscribing…');
+    let result = 'redirect';
+    try {
+      const res = await fetch('/api/subscribe', { method: 'POST', headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ email: $('#signupEmail').value }) });
+      result = (await res.json()).result || 'redirect';
+    } catch (err) {}
+    button.disabled = false;
+    if (result === 'done') { form.reset(); say('Thanks! Check your inbox to confirm.'); }
+    else if (result === 'exists') say('You’re already on the list.');
+    else if (result === 'invalid') say('That email address doesn’t look right.', true);
+    else { say('Finish signing up on Buttondown, in the tab that just opened.'); form.submit(); }
+  });
 
   function render() {
     renderUpdate();
