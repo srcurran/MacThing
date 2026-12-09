@@ -14,6 +14,28 @@ decides which settings earn one.
 - A setting moves to the device only when the owner asks for that one by name ("promote X to the
   device"). Then it gets a row in `SettingsScreen.vue` and stays on the Mac page too.
 
+## Performance: keep the CPU, GPU and memory work down wherever you can
+
+The Car Thing is slow: a low-power ARM chip, a small GPU and little memory, running Chromium 69.
+What feels instant on a Mac can stutter there, so make the cheaper choice whenever there is one,
+in the UI (`ui/`) above all, and in the bridge too (it shares the Mac with everything else).
+
+- Animate only `transform` and `opacity`, on elements with `will-change` set, so the GPU moves
+  them without redrawing. Changing anything else every frame (`border-radius`, colours, sizes,
+  `box-shadow`, `filter`, a CSS variable that an animated property reads) makes the device repaint
+  the whole layer, dial and text included, in software on every frame. Something that must fade
+  mid-animation gets an element of its own to fade, not a pseudo-element or a colour change.
+- In code that runs every frame (`requestAnimationFrame`, drags), touch as little reactive state
+  as you can: each change re-renders every component that reads it.
+- Keep per-second and per-tick work small: it runs on the device all day, and a long tick is a
+  hitch in whatever animation is playing.
+- No polling where an event exists, no timers left running for screens that aren't up, and free
+  what you no longer need (listeners, intervals, big arrays, images).
+- When something feels slow on the device, measure it rather than guess: a Chrome DevTools
+  Protocol trace of the kiosk page (`Tracing.start` through `bridge/device/cdp.js`, read-only)
+  says whether the time goes to script, style, paint or raster. Ask first, as with any device
+  test, if it needs someone to use the device while it records.
+
 ## Device visual test: once per PR, not per change
 
 `node scripts/verify-device-ui.js` takes over the Car Thing: it cycles through every screen with
