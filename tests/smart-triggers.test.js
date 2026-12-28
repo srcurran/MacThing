@@ -213,3 +213,16 @@ test('usage: with only a weekly limit, its limit and its reset are news, once ea
   assert.equal(check(weekly(0, null), resets + MIN), 'reset');
   assert.equal(check(weekly(0, null), resets + 6 * MIN), '');
 });
+
+test('usage: a limit first read as its window ends is not told after the reset', () => {
+  const resets = T0 + 10 * MIN, next = resets + 5 * HOUR;
+  const weekly = (percent, resetsAt) => ({ status: 'ok', session: null, week: { percent, resetsAt } });
+  for (const reading of [usage, weekly]) {
+    const check = usageWatch();
+    assert.equal(check(reading(95, resets), T0), '');
+    assert.equal(check(reading(100, resets), resets), 'reset');
+    assert.equal(check(reading(100, resets), resets + 1000), '');
+    assert.equal(check(reading(5, next), resets + 5 * MIN), '');
+    assert.equal(check(reading(100, next), resets + HOUR), 'limit'); // the new window's own limit is news
+  }
+});

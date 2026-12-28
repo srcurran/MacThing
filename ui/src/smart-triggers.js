@@ -69,7 +69,7 @@ export function usageWatch() {
     if (hot) calmSince = null;
     lastAt = now;
     if (reset) return 'reset';
-    if (main.limited) return '';
+    if (main.limited || main.ended) return ''; // told already, or its reset was: a last reading of 100% is old news
     if (hot === 3) { main.limited = true; tier = hot; return 'limit'; }
     if (hot > tier) { tier = hot; return 'hot'; }
     return '';
