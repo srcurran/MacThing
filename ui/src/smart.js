@@ -36,8 +36,8 @@ const logEvent = text => CT.logEvent && CT.logEvent('[smart switch] ' + text);
 function usageDetail(usage, now) {
   if (!usage || usage.status !== 'ok') return usage ? usage.status : 'no reading';
   const s = usage.session, w = usage.week;
-  return 'session ' + s.percent + '% ' + paceNumber(s, SESSION_MS, now, { updatedAt: usage.updatedAt })
-    + ' · week ' + w.percent + '% ' + paceNumber(w, WEEK_MS, now, { maxFires: 0 })
+  return (s ? 'session ' + s.percent + '% ' + paceNumber(s, SESSION_MS, now, { updatedAt: usage.updatedAt }) + ' · ' : '')
+    + 'week ' + w.percent + '% ' + paceNumber(w, WEEK_MS, now, { maxFires: 0 })
     + (usage.stale ? ' (stale)' : '');
 }
 

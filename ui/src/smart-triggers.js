@@ -6,8 +6,10 @@ import { isWet, describe } from './weather.js';
 const HOUR = 3600000;
 
 /** How hot the session reads on the Claude-o-meter: 0 calm, 1 🔥, 2 🔥🔥, 3 💀 (at the limit). The
- *  fires follow the burn right now when the Mac has one, else the average so far (see paceNumber). */
+ *  fires follow the burn right now when the Mac has one, else the average so far (see paceNumber).
+ *  On a plan with only a weekly limit it's the week, which has no fires: calm until its limit. */
 export function heat(usage, now) {
+  if (!usage.session) return usage.week.percent >= 100 ? 3 : 0;
   const w = usage.session, k = paceK(w, SESSION_MS, now);
   if (!Number.isFinite(k)) return 3;
   return [...fires(burnK(w, usage.updatedAt, now) ?? k)].length;
@@ -30,7 +32,8 @@ const sameWindow = (a, b) => a === b || (!!a && !!b && Math.abs(a - b) < 60000);
  * announce the limit again and again); 'reset' when a session or week that was at least
  * RESET_MIN_PERCENT used runs out; else ''. Staying hot never switches again: only COOL_MS without
  * fires (through a new session too) makes fires news again. The first reading only sets the
- * baseline, so a page load never switches anything.
+ * baseline, so a page load never switches anything. Without a session (a plan with only a weekly
+ * limit), the week's limit is the one announced.
  */
 export function usageWatch() {
   let session = null, week = null; // { resetsAt, percent, ended, limited? }
@@ -53,11 +56,12 @@ export function usageWatch() {
     // The time can run out between readings, so this looks before any new reading is taken in.
     const reset = ended(session, now) || ended(week, now);
     if (!usage || usage.status !== 'ok') return reset ? 'reset' : '';
-    const first = !session;
-    session = track(session, usage.session);
+    const first = !week;
+    session = usage.session ? track(session, usage.session) : null;
     week = track(week, usage.week);
+    const main = session || week; // the window whose limit is news
     const hot = heat(usage, now);
-    if (first) session.limited = hot === 3;
+    if (first) main.limited = hot === 3;
     if (tier == null) tier = hot;
     if (!hot && calmSince == null) calmSince = now;
     // Calm until now, or (when hot again) until the reading before: that's as long as it was seen calm.
@@ -65,8 +69,8 @@ export function usageWatch() {
     if (hot) calmSince = null;
     lastAt = now;
     if (reset) return 'reset';
-    if (session.limited) return '';
-    if (hot === 3) { session.limited = true; tier = hot; return 'limit'; }
+    if (main.limited || main.ended) return ''; // told already, or its reset was: a last reading of 100% is old news
+    if (hot === 3) { main.limited = true; tier = hot; return 'limit'; }
     if (hot > tier) { tier = hot; return 'hot'; }
     return '';
   };

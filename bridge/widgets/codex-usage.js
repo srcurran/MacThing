@@ -31,7 +31,8 @@ const CANDIDATES = [
  *
  * `state` is one of:
  *   { status: 'ok', session: {percent, resetsAt}, week: {percent, resetsAt}, updatedAt }
- *     (the same shape as ClaudeUsage's; resetsAt is null for a window that hasn't started)
+ *     (the same shape as ClaudeUsage's; resetsAt is null for a window that hasn't started, and
+ *     session is null on a plan with only a weekly limit)
  *   { status: 'signedOut' }   Codex isn't signed in to a ChatGPT account
  *   { status: 'none' }        Codex isn't installed on this Mac
  *   { status: 'error' }       and no earlier numbers to fall back on
@@ -127,7 +128,7 @@ function readRateLimits(codex) {
         } else if (message.id === 'limits') {
           if (message.error) return finish(new Error(message.error.message));
           const limits = message.result?.rateLimitsByLimitId?.codex || message.result?.rateLimits;
-          return limits?.primary && limits?.secondary ? finish(null, limits) : finish(new Error('no limits in the answer'));
+          return limits?.primary || limits?.secondary ? finish(null, limits) : finish(new Error('no limits in the answer'));
         }
       }
     });
@@ -136,14 +137,19 @@ function readRateLimits(codex) {
 }
 
 // Codex calls the five-hour window primary and the week secondary; windowDurationMins says which
-// is which in case that ever swaps.
-function toState({ primary, secondary }, now) {
-  const windows = [primary, secondary];
+// is which in case that ever swaps. Some plans have no five-hour window: the week then comes alone,
+// as primary, so a lone window counts only as what its length says it is.
+export function toState({ primary, secondary }, now) {
+  const windows = [primary, secondary].filter(Boolean);
   const pick = (minutes) => windows.find((w) => w.windowDurationMins === minutes);
+  const both = windows.length === 2;
+  const session = pick(SESSION_MINUTES) || (both ? primary : null);
+  const week = pick(WEEK_MINUTES) || (both ? secondary : null);
+  if (!week) throw new Error('no weekly limit in the answer');
   return {
     status: 'ok',
-    session: windowOf(pick(SESSION_MINUTES) || primary, now),
-    week: windowOf(pick(WEEK_MINUTES) || secondary, now),
+    session: session && windowOf(session, now),
+    week: windowOf(week, now),
     updatedAt: now,
   };
 }
