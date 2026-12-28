@@ -201,3 +201,15 @@ test('timer: two reaching their last minute together come up in turn, the first 
   assert.equal(check([a, b], T0 + 4 * MIN + 1600), a);
   assert.equal(check([a, b], T0 + 4 * MIN + 2600), null);
 });
+
+test('usage: with only a weekly limit, its limit and its reset are news, once each', () => {
+  const check = usageWatch();
+  const resets = T0 + 24 * HOUR;
+  const weekly = (percent, resetsAt = resets) => ({ status: 'ok', session: null, week: { percent, resetsAt } });
+  assert.equal(check(weekly(60), T0), '');
+  assert.equal(check(weekly(95), T0 + 5 * MIN), ''); // the week has no fires
+  assert.equal(check(weekly(100), T0 + 10 * MIN), 'limit');
+  assert.equal(check(weekly(100), T0 + 15 * MIN), '');
+  assert.equal(check(weekly(0, null), resets + MIN), 'reset');
+  assert.equal(check(weekly(0, null), resets + 6 * MIN), '');
+});

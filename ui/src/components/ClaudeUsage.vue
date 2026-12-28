@@ -13,7 +13,8 @@ import { SESSION_MS, WEEK_MS, elapsed, usageOf, usageMessage, usageName, usageSt
 // Each ring's initial, S or W, sits at 12 in a disc the colour of the usage,
 // which the usage's rounded start fits under; at 0% the disc is still there to hold it. The
 // numbers come from the Mac (bridge/widgets/usage.js, codex-usage.js), and the provider's mark
-// sits in the middle.
+// sits in the middle. A plan with only a weekly limit (session is null) gets one ring, the week's,
+// in the outside place.
 const props = defineProps({ provider: { type: String, default: 'claude' } });
 // The stale-age hint, bottom right, is the back button's part: tapped, it asks for a refresh.
 defineEmits(['refresh']);
@@ -48,7 +49,7 @@ function ring(r, w, length, initial, paceOffset) {
     initial
   };
 }
-const rings = computed(() => !ok.value ? [] : [
+const rings = computed(() => !ok.value ? [] : !usage.value.session ? [ring(166, usage.value.week, WEEK_MS, 'W', 32)] : [
   // A 32px offset leaves 13px between the 28px ring and the 10px pace dot.
   ring(166, usage.value.session, SESSION_MS, 'S', 32),
   ring(126, usage.value.week, WEEK_MS, 'W', -32)

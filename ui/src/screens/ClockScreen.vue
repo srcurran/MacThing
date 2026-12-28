@@ -276,6 +276,8 @@ watch(providers, list => { if (isUsage(mode.value) && !list.includes(mode.value)
 function usageRail(provider) {
   const u = usageOf(state, provider);
   if (u.status !== 'ok') return { eyebrow: usageName(provider) + ' usage', title: '--', subtitle: '' };
+  // A plan with only a weekly limit: the week takes the session's place.
+  if (!u.session) return { italicSuffix: 'x', eyebrow: 'Week: ' + Math.round(u.week.percent) + '% used', title: paceNumber(u.week, WEEK_MS, state.now, { maxFires: 0 }), subtitle: '' };
   return {
     italicSuffix: 'x',
     subtitleClass: 'usage-week',
@@ -302,7 +304,7 @@ const resetsByProvider = computed(() => {
   const out = {}; // no Object.fromEntries on the device's Chromium 69
   for (const p of providers.value) {
     const u = usageOf(state, p);
-    out[p] = u.status === 'ok' ? { session: untilText(u.session.resetsAt, state.now, SESSION_MS), week: untilText(u.week.resetsAt, state.now, WEEK_MS) } : null;
+    out[p] = u.status === 'ok' ? { session: u.session ? untilText(u.session.resetsAt, state.now, SESSION_MS) : '', week: untilText(u.week.resetsAt, state.now, WEEK_MS) } : null;
   }
   return out;
 });
@@ -477,7 +479,7 @@ screen.press = () => {
     <LeftRail :view="railView" :views="railViews" :truncate-lower="false" @click="backToDeck">
       <template #lower>
         <div class="rail-lower-views">
-          <div v-for="p in providers" :key="p" class="fade-view" :class="{ on: mode === p && !!resetsByProvider[p] }"><div v-if="resetsByProvider[p]" class="usage-resets">Resets: Session <b class="primary medium">{{ resetsByProvider[p].session }}</b> · Week <b class="primary medium">{{ resetsByProvider[p].week }}</b></div></div>
+          <div v-for="p in providers" :key="p" class="fade-view" :class="{ on: mode === p && !!resetsByProvider[p] }"><div v-if="resetsByProvider[p]" class="usage-resets">Resets: <template v-if="resetsByProvider[p].session">Session <b class="primary medium">{{ resetsByProvider[p].session }}</b> · </template>Week <b class="primary medium">{{ resetsByProvider[p].week }}</b></div></div>
           <div class="fade-view truncate" :class="{ on: !resets }"><template v-if="next">{{ CT.timeText(next.start) }} <b class="primary medium">{{ next.title }}</b></template><template v-else-if="state.calendar.status === 'ok'">No events today</template></div>
         </div>
       </template>
